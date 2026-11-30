@@ -1,0 +1,186 @@
+---
+title: 'Protocol V2'
+description: 'New tokens are created on Protocol V2. What changes for your integration, method by method, and what is not available yet.'
+icon: 'layer-group'
+---
+
+Brickken Protocol V2 is the new generation of Brickken's smart contracts. Every new token is created on
+Protocol V2, and every operation on a V2 token follows the V2 flow described on this page. The API
+surface stays the same: the same `POST /prepare-transactions` methods, the same sign-and-send loop, the
+same reads.
+
+## Which version a token uses
+
+- **New tokens are V2.** `newTokenization` creates a V2 token on every network where Protocol V2 is
+  active. You do not choose: there is no version field to send, and Brickken picks the factory for the
+  requested network.
+- **Existing tokens keep their version.** A token created on Protocol V1 stays on V1, and its
+  operations keep following the V1 flow. Every later call branches on the token's own version, so
+  you never send a version either.
+- **Networks are enabled one by one.** In Sandbox, Ethereum Sepolia runs Protocol V2. Check
+  [`get-network-info`](/api-reference/endpoint/get-network-info) for any other network:
+  `universalEscrowAddress` and `paymentHandlerAddress` are set where Protocol V2 is active and `null`
+  where it is not. A network with no tokenization factory answers `newTokenization` with
+  `Tokenization is not available on the requested chain`.
+
+V2 tokens are regulated ERC-7943 tokens. Transfers are checked against the token's send and receive
+whitelists on chain, and privileged actions need an on-chain role on the signing wallet.
+
+| `tokenType` you send | V2 contract | Decimals |
+| --- | --- | --- |
+| `EQUITY`, `PROFIT_SHARING`, `REVENUE_SHARE`, `RWA_TOKEN`, and any other equity-like type | `STO7943` | Always 18 |
+| `DEBT`, `BILL_FACTORING` | `DTO7943` | Always 18 |
+| `ICO` | `ERC7943` | Always 18 |
+| `STABLECOIN` | `ERC20` | As requested |
+
+## Every prepare is simulated
+
+Before returning unsigned transactions, the API simulates them against the chain. A transaction that
+would revert is rejected at prepare time with the decoded reason, for example
+`v2Tokenization simulation failed: <reason>`, instead of failing after you sign and pay gas.
+
+## Method by method
+
+### newTokenization
+
+[`newTokenization`](/api-reference/endpoint/prepare-newTokenization) keeps its fields, with these
+differences on V2:
+
+- `transactions` in the response is a **single transaction object**, not an array.
+- `info` carries `factoryAddress`, plus `feeToken` and `feeAmount`: the token-creation fee, paid by
+  the signer. The signer needs an allowance to `factoryAddress` for at least `feeAmount` of `feeToken`
+  before you send, or the simulation fails.
+- `preMints` and `initialHolders` are rejected. Create the token first, then
+  [`mintToken`](/api-reference/endpoint/prepare-mintToken) to the holders.
+- `initialTokenSupply` and `shareholders` are ignored: a V2 token starts with zero supply.
+- `debtInterestRate` is accepted for `DEBT` and `BILL_FACTORING`: a percentage from 0 to 100 with up to
+  two decimals.
+
+### whitelist
+
+A V2 whitelist is one `multicall` on the token that enables both sending and receiving for each
+address. The signer needs the token's `WHITELIST_ROLE`, otherwise the prepare fails with
+`Signer <address> does not have WHITELIST_ROLE on token <address>`.
+[`get-whitelist-status`](/api-reference/endpoint/get-whitelist-status) reports an address as whitelisted
+only when it can both send and receive.
+
+### mintToken
+
+Mints are grouped in one `multicall` on the token. When some recipients still need whitelisting, the
+response holds two transactions, the whitelist first and the mint second. Sign and send them in order.
+
+### approve, transferFrom, transferTo
+
+Unchanged: standard ERC-20 calldata. The token still enforces its whitelists when the transfer executes.
+
+### burnToken
+
+<Warning>
+  Burning a V2 token through the API is **not available yet**. A V2 token only lets a wallet that holds
+  `BURNER_ROLE` burn, and issuer wallets do not hold that role, so
+  [`burnToken`](/api-reference/endpoint/prepare-burnToken) on a V2 token answers **403**
+  `V2 burnToken requires BURNER_ROLE on the signer wallet` before estimating any gas. V1 tokens are not
+  affected.
+</Warning>
+
+### newSto
+
+Launching an offering on a V2 token can take more than one call, because Brickken first configures the
+token and the escrow for it:
+
+- While that configuration settles, [`newSto`](/api-reference/endpoint/prepare-newSto) answers **202**
+  with `transactions: null`, `txId: null` and `nextAction: "wait-and-retry"`. Call it again with the
+  same body after a short wait.
+- When there is something to sign, the response carries the transactions and
+  `nextAction: "sign-and-broadcast"`, with a `stage` field that names the step. Sign and send it. If the
+  stage is not `issuance`, call `newSto` again with the same body once it confirms: the transaction of
+  the `issuance` stage is the one that creates the offering.
+- A fee configuration that failed answers **409**. Contact Brickken rather than retrying.
+
+The offering is validated up front: the start date must be in the future, the soft cap must be above
+zero and not above the hard cap, and the minimum ticket must not exceed the maximum ticket or the hard
+cap. The payment token must be configured for the token, otherwise the call fails with
+`Accepted coin is not configured for this token in the protocol-v2 escrow`.
+
+### newInvest
+
+On V2 the investor buys from the network's `UniversalEscrow`:
+
+- The investor must approve the payment token to the escrow first. Without that allowance the prepare
+  fails with `Insufficient payment token allowance. Prepare and confirm the approval before investing.`
+- The minimum ticket applies, except when the amount left in the offering is smaller than it.
+- An investment larger than what is left is accepted, and the escrow takes only the remaining amount.
+
+### closeOffer
+
+Finalizes the issuance on the escrow and withdraws the raised funds to the signer. An offering that is
+already closed answers **409** `Cannot finalize issuance: IssuanceNotActive`. If you already sent a
+close transaction, track its hash instead of preparing a new one.
+
+### claimTokens
+
+One claim per investor, prepared and sent like any other transaction.
+
+### dividendDistribution
+
+V2 dividends are paid through the network's `PaymentHandler`, for equity-like tokens only:
+
+- The signer needs the distributor role on the token.
+- The payment-token allowance must go to the `PaymentHandler`, not to the escrow. Without it the prepare
+  fails with `Insufficient payment token allowance. Prepare and confirm the approval before distributing dividends.`
+- Dividends and repayments on debt tokens are not available through the API.
+
+## Changes for every token, V1 included
+
+This release also changes behaviour that does not depend on the token's version.
+
+<AccordionGroup>
+  <Accordion title="Signer and identity fields come from your API key">
+    For `newSto`, `whitelist`, `dividendDistribution` and `closeOffer`, the API sets `tokenizerEmail`
+    and `signerAddress` from your API key, and the token must belong to your own company. Otherwise the
+    call fails with **403** `API key does not own token symbol "<SYMBOL>" (or it does not exist).`
+
+    For `newInvest` and `claimTokens`, `investorEmail` is required. The API signs with the investor's
+    registered wallet, and the investor must already be related to one of your tokens: holding it,
+    whitelisted on it, or invited to it.
+  </Accordion>
+  <Accordion title="get-allowance returns owner-to-spender allowances">
+    [`get-allowance`](/api-reference/endpoint/get-allowance) now reads `allowance(ownerAddress, spenderAddress)`.
+    Before this release the two addresses were swapped. The value is formatted with the payment token's
+    own decimals instead of 18, and missing data answers **404**. Re-check any code that compensated for
+    the old behaviour.
+  </Accordion>
+  <Accordion title="A batch where every transaction fails returns an error status">
+    When every transaction in a `send-transactions` batch fails, the response now carries the error's
+    HTTP status (or 502) instead of 200 with `success: false`. Check the status code before the body.
+  </Accordion>
+  <Accordion title="Another key's transaction is not found">
+    `get-transaction-status` for a transaction that belongs to a different API key answers **400**
+    `Transaction not found`.
+  </Accordion>
+  <Accordion title="Read endpoints">
+    - [`get-network-info`](/api-reference/endpoint/get-network-info) adds `paymentHandlerAddress` and
+      `universalEscrowAddress`.
+    - A missing offering answers **404** `Sto not found`.
+    - `maxTokenSupply` in [`get-token-info`](/api-reference/endpoint/get-token-info) is a decimal
+      serialized as a string.
+  </Accordion>
+</AccordionGroup>
+
+## Not available through the API yet
+
+- Burning a V2 token, as described above.
+- Freezing balances, forced transfers, and granting or inspecting on-chain roles.
+- Dividends and repayments on debt tokens.
+
+These actions remain in the Brickken dashboard. Contact [tech@brickken.com](mailto:tech@brickken.com)
+if your integration needs one of them.
+
+<CardGroup cols={2}>
+  <Card title="Tokenize an asset and run an STO" icon="route" href="/api-reference/guides/tokenize-and-run-an-sto">
+    The full lifecycle, end to end.
+  </Card>
+  <Card title="Troubleshooting" icon="stethoscope" href="/api-reference/guides/troubleshooting">
+    Decode a failed call, from validation errors to raw revert data.
+  </Card>
+</CardGroup>

@@ -3,7 +3,15 @@ title: 'Get Allowance'
 openapi: 'GET /get-allowance'
 ---
 
-Retrieves the allowance amount for a spender.
+Retrieves the allowance that `ownerAddress` granted to `spenderAddress` on the payment token of the asset
+named by `tokenSymbol`, formatted with that payment token's own decimals. Use it to check that an investor
+has approved an offering's escrow before preparing `newInvest`.
+
+<Note>
+  Before the Protocol V2 release this endpoint read the two addresses the other way round and formatted
+  the value with 18 decimals. If your code compensated for that, remove the workaround. Missing data
+  answers **404**. See [Protocol V2](/api-reference/guides/protocol-v2#changes-for-every-token-v1-included).
+</Note>
 
 ## Query Parameters
 

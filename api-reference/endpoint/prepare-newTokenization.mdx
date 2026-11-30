@@ -7,6 +7,14 @@ import NextSignAndSend from '/snippets/next-sign-and-send.mdx';
 
 Prepares unsigned transactions for creating a new tokenized asset. Use `POST /prepare-transactions` with `method=newTokenization`.
 
+<Note>
+  Every new token is created on **Protocol V2** where the network supports it. You do not send a version:
+  Brickken picks the factory for the requested `chainId`. On V2, `transactions` is a single object rather
+  than an array, `info` carries the token-creation fee (`feeToken`, `feeAmount`) that the signer pays to
+  `factoryAddress`, and `preMints`, `initialHolders`, `initialTokenSupply` and `shareholders` are not
+  used. See [Protocol V2](/api-reference/guides/protocol-v2#newtokenization).
+</Note>
+
 ## Prerequisites
 
 - The required asset-name field is `name`. `tokenName` is not accepted.
