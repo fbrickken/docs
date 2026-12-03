@@ -92,7 +92,8 @@ swallowed by a proxy wrapper. Retry once, and if it persists send the exact requ
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | `newSto` returns a message about `txId` and transaction values not matching | A validation error was masked by a response-shape check — usually a field name `newSto` does not accept | Use `tokenAmount` (not `totalTokensOffered`), `acceptedCoin` (not `paymentTokenSymbol`), and drop `tokenPrice`. See [`newSto`](/api-reference/endpoint/prepare-newSto). |
-| `newSto` returns `Tokenizer already has an ongoing STO` | An offering for this token is already `ONGOING` | Only one ongoing offering per token. Wait for it to end and close it, or use a different token. |
+| V2 `newSto` returns `This token already has an active or scheduled offering` | The token already has an offering in its active slot | Wait for that offering to end and close it, or use a different token. |
+| V2 `newSto` returns `Publish the Subscription Agreement and By-laws before creating an offering` | One or both required documents are missing | Upload both documents using [Update Token Documentation](/api-reference/endpoint/update-docs), then prepare again. |
 | `newInvest` reverts with `IssuanceNotStarted` | The offering has not opened yet | Send `startDate` as explicit UTC with a `Z` suffix. A timestamp with no offset is read as UTC, so a local-time value opens the offering later than you intended. |
 | `closeOffer` reverts with `IssuanceNotEnded` | The offering's `endDate` has not passed | Wait for the window to close. There is **no** minimum offering duration, so a short test offering is a valid way to exercise the flow. |
 | `claimTokens` reverts with `IssuanceNotInRollback` | The issuance has not been finalised | Close the offering first. See the [lifecycle](#offering-lifecycle) below. |
@@ -102,7 +103,7 @@ swallowed by a proxy wrapper. Retry once, and if it persists send the exact requ
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | `newInvest` reverts with panic `0x11` | Zero allowance to this offering's escrow, or not enough payment token in the wallet | Approvals are **spender-specific** — approving one offering's escrow does not approve another's. Approve this escrow, and confirm the wallet balance covers the amount. |
-| `dividendDistribution` returns `Insufficient allowance to distribute dividends` | The allowance was granted on the wrong token, or to the wrong spender | Approve the **payment token**, with the **security-token address** as spender. See [`approve`](/api-reference/endpoint/prepare-approve). |
+| `dividendDistribution` rejects the allowance | The payment-token allowance is below the request or was granted to a different spender | Approve the payment token to the PaymentHandler on V2 or the asset contract on V1. See [`dividendDistribution`](/api-reference/endpoint/prepare-dividendDistribution). |
 | `approve` returns `Missing spender address parameter` | The field was sent as `spender` | The field is `spenderAddress`. |
 | `approve` rejects `spenderAddress` as invalid | A malformed address | Usually a leading or trailing space from a copied value or an environment variable, or a bad EIP-55 checksum. Trim it, or send it all lowercase. |
 | `approve` reverts with empty revert data (`"data": "0x"`) | The token refuses a non-zero to non-zero allowance change | Set the allowance to `0`, wait for that transaction to confirm, then approve the new amount. If the existing allowance is already enough, skip the approval entirely. |

@@ -11,13 +11,17 @@ Prepares unsigned transactions for creating a new tokenized asset. Use `POST /pr
   Every new token is created on **Protocol V2** where the network supports it. You do not send a version:
   Brickken picks the factory for the requested `chainId`. On V2, `transactions` is a single object rather
   than an array, `info` carries the token-creation fee (`feeToken`, `feeAmount`) that the signer pays to
-  `factoryAddress`, and `preMints`, `initialHolders`, `initialTokenSupply` and `shareholders` are not
-  used. See [Protocol V2](/api-reference/guides/protocol-v2#newtokenization).
+  `factoryAddress`. V2 rejects `preMints` and `initialHolders` and ignores `initialTokenSupply` and
+  `shareholders`. See [Protocol V2](/api-reference/guides/protocol-v2#newtokenization).
 </Note>
 
 ## Prerequisites
 
-- The required asset-name field is `name`. `tokenName` is not accepted.
+- Use `name` for the asset name. Older clients can send `tokenName` as an alias.
+- Use `tokenType: "FUND"` to create a V2 fund. The asset type remains `FUND` and its contract is
+  `STO7943` (4). A V2 factory rejects `REVENUE_SHARE` with **400**.
+- For V2 `DEBT` and `BILL_FACTORING`, send a positive `supplyCap` and an explicit
+  `debtInterestRate` (0 to 100 percent, up to two decimal places).
 - After sending, wait until the tokenization succeeds before using its symbol in `newSto`, `mintToken`, or `whitelist`.
 - Use [`GET /get-token-info`](/api-reference/endpoint/get-token-info) to inspect the exact symbols available to the API key.
 

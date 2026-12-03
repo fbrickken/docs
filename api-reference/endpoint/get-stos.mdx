@@ -5,6 +5,8 @@ openapi: 'GET /get-stos'
 
 Lists every Security Token Offering of a tokenized asset. The response is a JSON array, not an object.
 
+Before an offering opens, its status is `SCHEDULED`.
+
 ## Query Parameters
 
 - `tokenSymbol` (required): Token symbol
@@ -24,7 +26,7 @@ curl --request GET \
   {
     "uuid": "a5232594-3f97-47d0-b362-491caac9388f",
     "name": "Round A",
-    "status": "active",
+    "status": "ONGOING",
     "tokenAmount": "100000",
     "hardCap": "500000",
     "softCap": "50000",

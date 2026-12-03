@@ -90,7 +90,7 @@ curl --request POST 'https://api.sandbox.brickken.com/prepare-transactions' \
   }'
 ```
 
-The field is `name`, not `tokenName`. `tokenType` accepts `EQUITY`, `DEBT`, `BILL_FACTORING`, `ICO`, `STABLECOIN`, `REVENUE_SHARE`, `RWA_TOKEN`, or `PROFIT_SHARING`, and defaults to `EQUITY`. `supplyCap` defaults to `0`, which means uncapped — set it deliberately.
+Use `name` for the asset name. The default `tokenType` is `EQUITY`. See [Protocol V2 token types](/api-reference/guides/protocol-v2#which-version-a-token-uses) for supported values, including `FUND`. V2 `DEBT` and `BILL_FACTORING` require a positive `supplyCap` and an explicit `debtInterestRate`.
 
 Sign and send, then confirm the token exists. The endpoint lists all symbols available to your API key; use the exact confirmed symbol in every later request.
 
@@ -158,6 +158,11 @@ curl --request POST 'https://api.sandbox.brickken.com/prepare-transactions' \
 
 ## 4. Launch the offering
 
+For V2, publish both the Subscription Agreement and the By-laws using
+[Update Token Documentation](/api-reference/endpoint/update-docs). Replace `START_DATE_UTC` and
+`END_DATE_UTC` below with future UTC timestamps. See the [V2 offering rules](/api-reference/endpoint/prepare-newSto#protocol-v2-offering-rules)
+for lead time, caps, ticket sizes, and token amounts.
+
 ```bash
 curl --request POST 'https://api.sandbox.brickken.com/prepare-transactions' \
   --header 'Content-Type: application/json' \
@@ -170,8 +175,8 @@ curl --request POST 'https://api.sandbox.brickken.com/prepare-transactions' \
     "tokenSymbol": "EXMPL",
     "tokenAmount": "1000",
     "offeringName": "Series A",
-    "startDate": "2026-09-01T00:00:00.000Z",
-    "endDate": "2026-12-31T23:59:59.000Z",
+    "startDate": "START_DATE_UTC",
+    "endDate": "END_DATE_UTC",
     "acceptedCoin": "USDT",
     "minRaiseUSD": "10000",
     "maxRaiseUSD": "100000",
@@ -198,7 +203,9 @@ different moment than you intended, and every investment in that gap reverts wit
 `startDate` is checked against the block timestamp when the STO transaction is mined, not when you prepare it. Set it at least 10 minutes after the time you expect to call `send-transactions`, then sign and broadcast promptly. A date that has elapsed while signing, sending, or waiting for inclusion causes the transaction to revert even when prepare and send succeeded.
 </Warning>
 
-Once it is live, list your offerings and keep the `uuid`:
+On V2, follow the [prepare stages](/api-reference/guides/protocol-v2#newsto) through issuance. Once
+the issuance is confirmed, list your offerings and keep the `uuid`. A future start is reported as
+`SCHEDULED` until the offering opens.
 
 ```bash
 curl 'https://api.sandbox.brickken.com/get-stos?chainId=aa36a7&tokenSymbol=EXMPL' \
@@ -282,6 +289,9 @@ The same call refunds the payment token instead of releasing tokens when the off
 
 ## 8. Distribute dividends
 
+On V2, this example uses an `STO7943` asset. Before sending the request, approve the payment token
+to the network's `paymentHandlerAddress`. See [`dividendDistribution`](/api-reference/endpoint/prepare-dividendDistribution).
+
 ```bash
 curl --request POST 'https://api.sandbox.brickken.com/prepare-transactions' \
   --header 'Content-Type: application/json' \
@@ -310,12 +320,12 @@ Only the tokenizer can do this. Read the result with [`GET /get-dividend-distrib
 | Mint returns a uniqueness conflict | The recipient email is already the asset's tokenizer email; use a distinct `investorEmail` |
 | `newSto` reverts after send | `startDate` became past or too close by the mined block; retry with at least a 10-minute send-time buffer |
 | Send reverts on-chain | Usually an unwhitelisted recipient, an unapproved allowance, or no gas |
-| `Tokenizer already has an ongoing STO` | A token can have only one ongoing offering; wait for it to end |
+| `This token already has an active or scheduled offering` (V2) | The token already has an offering. Wait for it to end and close it. |
 | `newInvest` reverts with `IssuanceNotStarted` | The offering has not opened. Send `startDate` as explicit UTC with a `Z` suffix |
 | `newInvest` reverts with panic `0x11` | Zero allowance to *this* offering's escrow, or not enough payment token |
 | `closeOffer` reverts with `IssuanceNotEnded` | The `endDate` has not passed. There is no early close |
 | `claimTokens` reverts with `IssuanceNotInRollback` | The offering has not been finalized; run `closeOffer` first |
-| `Insufficient allowance to distribute dividends` | Approve the **payment token**, with the **security-token address** as spender |
+| Insufficient dividend allowance | Approve the payment token to the PaymentHandler on V2 or the asset contract on V1. |
 
 Each write method has its own credit balance, so exhausting `mintCredits` does not block `newSto`. See [Authentication](/get-started/authentication) for plans, scoping, and the full error reference.
 

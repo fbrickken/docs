@@ -22,6 +22,63 @@
         "in": "header",
         "name": "x-api-key"
       }
+    },
+    "schemas": {
+      "UnsignedTokenizationTransaction": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Sender address",
+            "example": "0x1234567890abcdef1234567890abcdef12345678"
+          },
+          "to": {
+            "type": "string",
+            "description": "Recipient address",
+            "example": "0xabcdef1234567890abcdef1234567890abcdef12"
+          },
+          "value": {
+            "type": "string",
+            "description": "Transaction value in hex",
+            "example": "0x00"
+          },
+          "nonce": {
+            "type": "integer",
+            "description": "Transaction nonce",
+            "example": 3792
+          },
+          "chainId": {
+            "type": "integer",
+            "description": "Blockchain network chain ID",
+            "example": 11155111
+          },
+          "data": {
+            "type": "string",
+            "description": "Transaction data payload",
+            "example": "0xd362e8a70000000000000000000000000000000000000000000000000000000000000040..."
+          },
+          "type": {
+            "type": "integer",
+            "description": "Transaction type (EIP-1559)",
+            "example": 2
+          },
+          "maxPriorityFeePerGas": {
+            "type": "string",
+            "description": "Maximum priority fee per gas",
+            "example": "1150000"
+          },
+          "maxFeePerGas": {
+            "type": "string",
+            "description": "Maximum fee per gas",
+            "example": "1156037"
+          },
+          "gasLimit": {
+            "type": "string",
+            "description": "Gas limit in hex",
+            "example": "0xccef"
+          }
+        }
+      }
     }
   },
   "paths": {
@@ -77,7 +134,7 @@
                   },
                   "name": {
                     "type": "string",
-                    "description": "Required. Name of the tokenized asset. Use `name`; `tokenName` is not supported.",
+                    "description": "Asset name. Use `name`; `tokenName` is a backwards-compatible alias.",
                     "example": "Example Token"
                   },
                   "tokenSymbol": {
@@ -89,20 +146,22 @@
                     "type": "string",
                     "enum": [
                       "EQUITY",
+                      "EQUITY_ERIR",
+                      "STO_ERIR",
                       "DEBT",
                       "BILL_FACTORING",
                       "ICO",
                       "STABLECOIN",
-                      "REVENUE_SHARE",
+                      "FUND",
                       "RWA_TOKEN",
                       "PROFIT_SHARING"
                     ],
                     "example": "EQUITY",
-                    "description": "Optional. Token type. Defaults to EQUITY when omitted."
+                    "description": "Business token type for V2. Defaults to EQUITY. FUND deploys STO7943 (4). DEBT and BILL_FACTORING deploy DTO7943 (5). V2 rejects REVENUE_SHARE."
                   },
                   "supplyCap": {
                     "type": "string",
-                    "description": "Optional. Maximum token supply. Defaults to `0` when omitted.",
+                    "description": "Maximum supply in token units. A positive cap is required for V2 DEBT and BILL_FACTORING. Defaults to 0 for other types.",
                     "example": "1000000"
                   },
                   "url": {
@@ -124,7 +183,7 @@
                   },
                   "preMints": {
                     "type": "array",
-                    "description": "Optional. Pre-mint amounts. If provided, initialHolders must also be provided with the same length.",
+                    "description": "Optional. Pre-mint amounts. If provided, initialHolders must also be provided with the same length. V2 rejects non-empty values for this field.",
                     "items": {
                       "type": "object",
                       "required": [
@@ -146,7 +205,7 @@
                   },
                   "initialHolders": {
                     "type": "array",
-                    "description": "Optional. Initial holders paired by index with preMints. Provide walletAddress directly, or email when a DFNS wallet can be resolved.",
+                    "description": "Optional. Initial holders paired by index with preMints. Provide walletAddress directly, or email when a DFNS wallet can be resolved. V2 rejects non-empty values for this field.",
                     "items": {
                       "type": "object",
                       "properties": {
@@ -169,6 +228,14 @@
                         "walletAddress": "0x1111111111111111111111111111111111111111"
                       }
                     ]
+                  },
+                  "debtInterestRate": {
+                    "type": [
+                      "number",
+                      "string"
+                    ],
+                    "description": "Required for V2 DEBT and BILL_FACTORING. Supply a percentage from 0 to 100 with at most two decimal places. Zero is valid.",
+                    "example": 7.25
                   }
                 },
                 "example": {
@@ -226,63 +293,18 @@
                   "type": "object",
                   "properties": {
                     "transactions": {
-                      "type": "array",
-                      "description": "Array of unsigned transaction objects ready for signing",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "from": {
-                            "type": "string",
-                            "description": "Sender address",
-                            "example": "0x1234567890abcdef1234567890abcdef12345678"
-                          },
-                          "to": {
-                            "type": "string",
-                            "description": "Recipient address",
-                            "example": "0xabcdef1234567890abcdef1234567890abcdef12"
-                          },
-                          "value": {
-                            "type": "string",
-                            "description": "Transaction value in hex",
-                            "example": "0x00"
-                          },
-                          "nonce": {
-                            "type": "integer",
-                            "description": "Transaction nonce",
-                            "example": 3792
-                          },
-                          "chainId": {
-                            "type": "integer",
-                            "description": "Blockchain network chain ID",
-                            "example": 11155111
-                          },
-                          "data": {
-                            "type": "string",
-                            "description": "Transaction data payload",
-                            "example": "0xd362e8a70000000000000000000000000000000000000000000000000000000000000040..."
-                          },
-                          "type": {
-                            "type": "integer",
-                            "description": "Transaction type (EIP-1559)",
-                            "example": 2
-                          },
-                          "maxPriorityFeePerGas": {
-                            "type": "string",
-                            "description": "Maximum priority fee per gas",
-                            "example": "1150000"
-                          },
-                          "maxFeePerGas": {
-                            "type": "string",
-                            "description": "Maximum fee per gas",
-                            "example": "1156037"
-                          },
-                          "gasLimit": {
-                            "type": "string",
-                            "description": "Gas limit in hex",
-                            "example": "0xccef"
+                      "description": "One unsigned transaction object for V2. V1 returns an array.",
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/UnsignedTokenizationTransaction"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/UnsignedTokenizationTransaction"
                           }
                         }
-                      }
+                      ]
                     },
                     "info": {
                       "type": "object",
@@ -302,6 +324,18 @@
                           "type": "string",
                           "description": "Email of the investor (when applicable)",
                           "example": "investor@example.com"
+                        },
+                        "factoryAddress": {
+                          "type": "string",
+                          "description": "V2 factory address and spender for the creation fee."
+                        },
+                        "feeToken": {
+                          "type": "string",
+                          "description": "V2 creation fee token address."
+                        },
+                        "feeAmount": {
+                          "type": "string",
+                          "description": "V2 creation fee in base units of feeToken."
                         }
                       }
                     },
@@ -318,6 +352,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Invalid tokenization request, including an unsupported V2 token type or missing V2 debt interest rate."
           }
         }
       }
