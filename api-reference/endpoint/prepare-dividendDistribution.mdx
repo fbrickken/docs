@@ -12,35 +12,30 @@ Prepares unsigned transactions for distributing payment token dividends to holde
 
 - Amounts are specified in whole units (e.g., 10 for 10 USDT)
 - The signer must have sufficient balance of the payment token
-- The signer must first approve the configured payment token to the STO contract. Retrieve the STO address from `GET /get-tokenizer-info?tokenSymbol=...` and use its `tokenAddress` as `spenderAddress` in the `approve` request.
-- Do not use `escrowAddress` as the approval spender for this operation. Wait for the payment-token approval to be confirmed on-chain before preparing the distribution.
+- Wait for the payment-token approval to be confirmed on chain before preparing the distribution.
+- V2 supports `STO7943` assets, including `FUND`. Use the dashboard's [debt repayment flow](/api-reference/guides/protocol-v2#debt-and-bill-factoring-repayments) for V2 `DEBT` and `BILL_FACTORING`.
 - Only the tokenizer can distribute dividends for their tokens
 
 ## Which token, and which spender
 
-The allowance is read as `paymentToken.allowance(signerAddress, tokenAddress)`, where the payment
-token is resolved from the asset on-chain. Getting either half wrong produces the same error:
+Approve the distribution's payment token and set `spenderAddress` according to the asset's version.
 
-| Approve this | With this spender |
+| Version | Spender |
 | --- | --- |
-| The asset's **payment token** (for example `USDT`) — not the security token | The **security token contract**, `tokenAddress` |
+| V2 | `paymentHandlerAddress` from [`get-network-info`](/api-reference/endpoint/get-network-info) |
+| V1 | The asset's `tokenAddress` from [`get-tokenizer-info`](/api-reference/endpoint/get-tokenizer-info) |
 
-<Warning>
-  `GET /get-token-info` returns the asset's configured payment token, not the security token's own
-  address. The address you need as `spenderAddress` is `tokenAddress` from
-  `GET /get-tokenizer-info`. Approving the security token itself, or approving to `escrowAddress`,
-  both leave the dividend allowance at zero.
-</Warning>
+The V2 signer needs the payment distributor role for the asset.
 
 ## Preflight errors
 
 | Message | Meaning |
 | --- | --- |
-| `Insufficient allowance to distribute dividends` | The allowance from `signerAddress` to `tokenAddress`, on the payment token, is below the requested amount |
+| `Insufficient payment token allowance. Prepare and confirm the approval before distributing dividends.` | The V2 payment-token allowance to the PaymentHandler is below the requested amount |
+| `Insufficient allowance to distribute dividends` | The V1 payment-token allowance to the asset contract is below the requested amount |
 | `Insufficient balance to distribute dividends` | The signer does not hold enough payment token |
 
-Both are returned as `400` before anything is prepared, so **nothing was broadcast** and no funds
-moved. Fix the allowance or the balance and prepare again.
+These checks return **400** during preparation. Fix the allowance or balance and prepare again.
 
 <Note>
   There is no additional platform fee folded into this check: the allowance only has to cover the

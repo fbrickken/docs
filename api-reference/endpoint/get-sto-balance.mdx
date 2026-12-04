@@ -5,6 +5,8 @@ openapi: 'GET /get-sto-balance'
 
 Reads one offering together with how much it has raised and how much is still available.
 
+Before an offering opens, its status is `SCHEDULED`.
+
 ## Query Parameters
 
 - `tokenSymbol` (required): Token symbol
@@ -25,7 +27,7 @@ curl --request GET \
   "uuid": "a5232594-3f97-47d0-b362-491caac9388f",
   "name": "Round A",
   "companyName": "Example Corp",
-  "status": "active",
+  "status": "ONGOING",
   "tokenAmount": "100000",
   "hardCap": "500000",
   "softCap": "50000",

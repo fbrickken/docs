@@ -1,7 +1,7 @@
 ---
 title: 'Create KYC Link'
 openapi: 'POST /create-kyc-link'
-description: 'Create or reuse an investor and return a Sumsub verification link.'
+description: 'Create or reuse an investor and return a Sumsub verification link, or approve the KYC directly in Sandbox.'
 ---
 
 import SandboxNeedKyc from '/snippets/sandbox-needkyc.mdx';
@@ -11,10 +11,22 @@ This endpoint always requires `x-api-key`. The email is normalized before lookup
 <SandboxNeedKyc />
 
 <Warning>
-This operation can create an investor account and send an invitation email. The returned Sumsub URL grants access to a verification flow; do not log it, commit it, or expose it to another user.
+This operation can create an investor account. Brickken does not email the investor: the response carries the Sumsub `url` and, for a new account, a one-time `temporaryPassword`, and delivering them is up to you. Both grant access to the investor's account or verification flow; do not log them, commit them, or expose them to another user.
 </Warning>
 
-When `needKyc` is `false`, the investor is created without a KYC requirement and `url` is `null`.
+## What `url` contains
+
+| Environment | `needKyc` | `url` | Resulting `complianceStatus` |
+| --- | --- | --- | --- |
+| Production | `true` | A Sumsub verification link | `NOT_STARTED`, then `PENDING`, then `APPROVED` once the investor completes it |
+| Sandbox | `true` | `null` — the KYC is approved on the spot | `APPROVED` |
+| Sandbox | `false` | `null` | `NOT_REQUIRED` |
+
+In Sandbox there is no verification to complete: the call records an approved KYC for the investor
+and [`get-investor-info`](/api-reference/endpoint/get-investors-info) reads `APPROVED` straight away.
+The approval consumes one KYC credit of the issuer's license, as an approval in production does. See
+[Sandbox](/get-started/sandbox#get-an-approved-investor) for the details. Write your integration so
+that a `null` `url` is a valid answer.
 
 ## Fields
 
@@ -46,8 +58,8 @@ complete from the start:
 </Note>
 
 Confirm the result with `GET /get-investor-info`, which returns `walletAddress` and
-`complianceStatus`. A `complianceStatus` of `NOT_REQUIRED` together with a non-null `walletAddress`
-is a ready-to-invest test investor.
+`complianceStatus`. A `complianceStatus` of `NOT_REQUIRED` or `APPROVED` together with a non-null
+`walletAddress` is a ready-to-invest investor.
 
 <Warning>
   `needKyc` is only applied when the investor record is created. For an email that already has an
@@ -96,9 +108,14 @@ const result = await bkn.kyc.createLink({
   "email": "investor@example.com",
   "needKyc": true,
   "userCreated": true,
-  "invitationSent": true,
-  "tokenSymbol": null,
+  "invitationSent": false,
+  "temporaryPassword": "<one-time password>",
+  "tokenSymbol": "EXMPL",
   "walletAddress": "0x1111111111111111111111111111111111111111",
   "url": "https://in.sumsub.com/..."
 }
 ```
+
+`invitationSent` is always `false`: Brickken sends no email. `temporaryPassword` is set only when the
+call provisions a new login, and is `null` for an investor who already has one. In Sandbox, `url` is
+`null` as described above.

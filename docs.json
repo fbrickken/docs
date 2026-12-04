@@ -71,6 +71,7 @@
             "group": "Guides",
             "pages": [
               "api-reference/guides/tokenize-and-run-an-sto",
+              "api-reference/guides/protocol-v2",
               "api-reference/guides/browser-wallets",
               "api-reference/guides/troubleshooting"
             ]

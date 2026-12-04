@@ -1,6 +1,6 @@
 ---
 title: 'Sandbox'
-description: 'Fund a test wallet, reach the right storefront, and create a test investor without a KYC document.'
+description: 'Fund a test wallet, reach the right storefront, and create test investors without a KYC document.'
 icon: 'flask'
 ---
 
@@ -93,12 +93,20 @@ To fund a test wallet, send the wallet address and the amount you need to
   x402 payment is not interchangeable with the ones above.
 </Note>
 
-## Skip KYC while you build
+## Test investors without documents
 
-**Do not run the KYC flow for your test investors.** Sandbox KYC is a real Sumsub verification with
-a document upload, and it proves nothing about your integration. Create investors with
-`needKyc: false` and the compliance gate is satisfied from the start — no documents, no waiting, and
-a fresh test investor whenever you need one.
+Sandbox never runs the Sumsub verification for investors you create through the API. You have two
+ways to get an investor past the compliance gate, and neither needs a document:
+
+| You send | `complianceStatus` | Use it when |
+| --- | --- | --- |
+| `needKyc: false` | `NOT_REQUIRED` | You want the simplest test investor |
+| `needKyc: true` (the default) on `create-kyc-link` | `APPROVED` | You want an investor that looks like a verified one in production |
+
+### Skip KYC entirely
+
+Create investors with `needKyc: false` and the compliance gate is satisfied from the start — no
+documents, no waiting, and a fresh test investor whenever you need one.
 
 `needKyc` is accepted on [`create-kyc-link`](/api-reference/endpoint/create-kyc-link), on each
 `userToWhitelist` entry of the [`whitelist`](/api-reference/endpoint/prepare-whitelist) method, and
@@ -142,20 +150,37 @@ passed. An investor with a null `walletAddress` cannot invest.
   alias such as `builder+sbx2@example.com` is enough.
 </Warning>
 
-### Rehearse the real flow once, before production
+### Get an approved investor
+
+Call [`create-kyc-link`](/api-reference/endpoint/create-kyc-link) with the default `needKyc: true`.
+In Sandbox the call approves the investor's KYC on the spot instead of returning a Sumsub link:
+
+- `url` is `null`, because there is no verification to complete.
+- [`get-investor-info`](/api-reference/endpoint/get-investors-info) reads `complianceStatus: APPROVED`,
+  with `kycStatus: COMPLETED` and `kycResult: GREEN`.
+- An investor without names on file is recorded as `Sandbox Investor`, and the KYC records Spain as
+  the country. Bear that in mind when you test an offering restricted by region.
+- The approval consumes one KYC credit of the issuer's license, as an approval in production does.
+
+Calling it again for the same email is safe: a KYC that is already approved is left untouched, and
+one that was still pending is approved.
+
+<Note>
+  Only `create-kyc-link` approves the KYC. The `needKyc` flag on `whitelist` and `mintToken` entries
+  creates the investor record but never runs a verification, so an investor created there with
+  `needKyc: true` stays `NOT_STARTED` until you call `create-kyc-link` for the same email.
+</Note>
+
+### What changes in production
 
 `needKyc: false` is a Sandbox affordance. In production the request is rejected with
-`needKyc=false is only available in the sandbox environment`, so every real investor goes through
-Sumsub.
+`needKyc=false is only available in the sandbox environment`, and `create-kyc-link` returns a real
+Sumsub `url` that the investor must complete. Until they do, `complianceStatus` reads `NOT_STARTED`
+or `PENDING`.
 
-That makes one rehearsal worthwhile before you go live — enough to see the verification screens your
-investors will meet and to confirm your polling of `complianceStatus` behaves. A sample document
-image is enough to reach a green applicant in the Sandbox tenant; no genuine liveness check is
-required.
-
-<Warning>
-  Never upload real identity documents to a test account.
-</Warning>
+Build for both before you go live: treat `url` as optional, send it to the investor when it is
+present, and poll `complianceStatus` until it reads `APPROVED` rather than assuming the first
+response is final.
 
 <Note>
   KYC and whitelisting are independent. KYC is an off-chain, per-investor compliance record keyed

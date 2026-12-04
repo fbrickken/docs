@@ -79,7 +79,7 @@
                   },
                   "tokenizerEmail": {
                     "type": "string",
-                    "description": "Required. Email of the tokenizer that owns the token. The token must not already have an ongoing offering; a second one is rejected with `Tokenizer already has an ongoing STO`.",
+                    "description": "Email of the tokenizer who owns the token.",
                     "example": "tokenizer@example.com",
                     "format": "email"
                   },
@@ -90,49 +90,49 @@
                   },
                   "offeringName": {
                     "type": "string",
-                    "description": "Required. Name of the STO offering.",
+                    "description": "Name of the offering. On V2, use a unique name for the token.",
                     "example": "Series A"
                   },
                   "tokenAmount": {
                     "type": "string",
-                    "description": "Required. Number of tokens offered in the STO. This is the field some clients call `totalTokensOffered`, which is not accepted.",
+                    "description": "Number of tokens offered. For V2 DEBT and BILL_FACTORING, match the full configured maxTokenSupply. Other supported V2 types require a positive whole number.",
                     "example": "1000"
                   },
                   "acceptedCoin": {
                     "type": "string",
-                    "description": "Required. Symbol of the payment token accepted for investments. It must be supported on `chainId`. This method does not accept `paymentTokenSymbol`.",
+                    "description": "Payment token symbol for the offering. For later V2 DEBT and BILL_FACTORING offerings, use the payment token from the first confirmed offering.",
                     "example": "USDT"
                   },
                   "startDate": {
                     "type": "string",
-                    "description": "Required. STO start date, as explicit UTC with a `Z` suffix or a unix timestamp. A timestamp with no offset is read as UTC. It must be in the future when the transaction is mined and earlier than `endDate`; set it at least 10 minutes after the planned send time.",
+                    "description": "Start date in UTC. V2 requires at least five minutes of lead time for a new start date. A retry of the accepted start date must still be in the future.",
                     "example": "2026-09-01T00:00:00.000Z",
                     "format": "date-time"
                   },
                   "endDate": {
                     "type": "string",
-                    "description": "Required. STO end date, as explicit UTC with a `Z` suffix or a unix timestamp. There is no minimum offering duration, but the offering cannot be closed before this date has passed.",
+                    "description": "End date in UTC. It must follow startDate. V2 allows a maximum duration of one year.",
                     "example": "2026-12-31T23:59:59.000Z",
                     "format": "date-time"
                   },
                   "minRaiseUSD": {
                     "type": "string",
-                    "description": "Required. Minimum raise amount in USD. This is the offering's soft cap: an offering that ends below it enters rollback and refunds investors instead of delivering tokens.",
+                    "description": "The soft cap. On V2 it must be positive. An offering that ends below its soft cap rolls back.",
                     "example": "10000"
                   },
                   "maxRaiseUSD": {
                     "type": "string",
-                    "description": "Required. Maximum raise amount in USD. Token price is derived as `maxRaiseUSD / tokenAmount`; there is no `tokenPrice` input.",
+                    "description": "The hard cap. On V2 it must exceed the soft cap. The derived price is maxRaiseUSD / tokenAmount and may have up to six decimal places for types other than DEBT and BILL_FACTORING.",
                     "example": "100000"
                   },
                   "minInvestment": {
                     "type": "string",
-                    "description": "Required. Minimum investment amount.",
+                    "description": "Minimum investment amount. On V2 it must be positive and at most maxRaiseUSD.",
                     "example": "100"
                   },
                   "maxInvestment": {
                     "type": "string",
-                    "description": "Required. Maximum investment amount.",
+                    "description": "Maximum investment amount. On V2 it must exceed minInvestment.",
                     "example": "10000"
                   }
                 },
@@ -264,6 +264,23 @@
                       "type": "string",
                       "description": "Unique identifier for this transaction batch (required for /send-transactions). This is NOT a blockchain transaction hash.",
                       "example": "0x46adea7bdf49c576a760102e0d6bc9ecd650b3998588cd3d7f576a7973426aad"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "tokenSetup",
+                        "escrowSetup",
+                        "issuance"
+                      ],
+                      "description": "V2 preparation stage when applicable. Call newSto again after a confirmed tokenSetup."
+                    },
+                    "nextAction": {
+                      "type": "string",
+                      "enum": [
+                        "sign-and-broadcast",
+                        "wait-and-retry"
+                      ],
+                      "description": "V2 instruction for the current preparation."
                     }
                   },
                   "required": [
@@ -273,6 +290,15 @@
                 }
               }
             }
+          },
+          "202": {
+            "description": "V2 setup or a previously broadcast transaction is pending. Wait and repeat the same request."
+          },
+          "400": {
+            "description": "Invalid offering terms, missing legal documents, duplicate name, or an active or scheduled V2 offering."
+          },
+          "409": {
+            "description": "V2 offering fee configuration failed or requires attention."
           }
         }
       }

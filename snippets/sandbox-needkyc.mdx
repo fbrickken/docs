@@ -1,8 +1,9 @@
 <Tip>
-  **Testing in Sandbox?** Pass `needKyc: false` and skip identity verification entirely. The KYC flow
-  is a Sumsub verification with document upload, not something you need to prove your integration
-  works, and every test investor you create without it is one less manual step in your loop.
+  **Testing in Sandbox?** Sandbox never runs the Sumsub verification for investors you create through
+  the API. Pass `needKyc: false` for an investor with no KYC requirement, or keep the default
+  `needKyc: true` on `create-kyc-link` and the investor is approved immediately, with no document and
+  no link to follow.
 
-  Rehearse the real KYC flow once before you go live, since `needKyc: false` is rejected in
-  production with `needKyc=false is only available in the sandbox environment`.
+  Production always runs the real verification, and rejects `needKyc: false` with
+  `needKyc=false is only available in the sandbox environment`.
 </Tip>

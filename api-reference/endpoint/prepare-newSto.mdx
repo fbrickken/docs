@@ -22,11 +22,7 @@ Three field names are commonly guessed and are **not** accepted:
 | `paymentTokenSymbol` | `acceptedCoin` — the payment token symbol, such as `USDT` |
 | `tokenPrice` | Nothing. The price is derived, see below. |
 
-<Warning>
-  A rejected field name currently surfaces as a message about `txId` and transaction values not
-  matching, rather than naming the field. If you see that message, check your field names against
-  the list above before anything else.
-</Warning>
+On V2, invalid offering terms return **400** with the specific validation message.
 
 ### There is no token price input
 
@@ -35,6 +31,23 @@ Price is derived as `maxRaiseUSD / tokenAmount`. To offer 50,000 tokens at 1 USD
 
 `minRaiseUSD` is the offering's **soft cap**. It decides what happens at the end: an offering that
 reaches it can deliver tokens, and one that does not enters rollback and refunds investors instead.
+
+## Protocol V2 offering rules
+
+- Publish the Subscription Agreement and the By-laws before preparing the offering. API-key
+  clients can upload both documents through [Update Token Documentation](/api-reference/endpoint/update-docs).
+- `startDate` must be at least five minutes in the future. A retry using the start date already
+  accepted on the offering draft only needs that date to remain in the future. `endDate` must
+  be after `startDate` and at most one year later.
+- `maxRaiseUSD` must be greater than `minRaiseUSD`, which must be positive. `maxInvestment` must
+  be greater than `minInvestment`, and `minInvestment` must be positive and no greater than
+  `maxRaiseUSD`.
+- For `DEBT` and `BILL_FACTORING`, set `tokenAmount` to the asset's full configured
+  `maxTokenSupply`. Use the payment token from the first confirmed offering on that asset for
+  subsequent offerings.
+- For other supported types, use a positive whole number of tokens and a derived price
+  (`maxRaiseUSD / tokenAmount`) with at most six decimal places.
+- `ICO` and `STABLECOIN` assets cannot open V2 offerings. Use a unique offering name for the token.
 
 ## Timing
 
@@ -52,8 +65,9 @@ claim in testing.
 
 ## One ongoing offering per token
 
-A token can have only one offering in the `ONGOING` state. Preparing a second returns
-`Tokenizer already has an ongoing STO`.
+A scheduled or ongoing V2 offering occupies the token's single active offering slot. Preparing a
+second returns **400** `This token already has an active or scheduled offering`. Read endpoints report
+the offering as `SCHEDULED` until it starts. V1 can return `Tokenizer already has an ongoing STO`.
 
 <Warning>
   An offering cannot be cancelled, and it cannot be closed before its `endDate` has passed. A
@@ -62,6 +76,10 @@ A token can have only one offering in the `ONGOING` state. Preparing a second re
 </Warning>
 
 <NextSignAndSend />
+
+For V2, follow the [staged preparation flow](/api-reference/guides/protocol-v2#newsto) when the response
+contains `stage` or `nextAction`. A confirmed setup transaction is followed by another `newSto` call
+with the same body.
 
 Once the offering is live, see [`newInvest`](/api-reference/endpoint/prepare-newInvest), then
 [`closeOffer`](/api-reference/endpoint/prepare-closeOffer) and
