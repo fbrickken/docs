@@ -29,7 +29,7 @@
       "post": {
         "operationId": "prepare_closeOffer",
         "summary": "Prepare an STO closure",
-        "description": "Prepares the unsigned transaction that closes an ongoing Security Token Offering.",
+        "description": "Prepares the unsigned transaction that closes an ongoing Security Token Offering. On Protocol V2, finalizes the issuance on `UniversalEscrow` and withdraws raised funds to the signer; calling `closeOffer` on an already-closed offering returns `409 Cannot finalize issuance: IssuanceNotActive`. The API derives `tokenizerEmail` and `signerAddress` from your API key.",
         "security": [
           {
             "apiKeyAuth": []
@@ -199,6 +199,12 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "API key does not own the requested token symbol (or it does not exist)."
+          },
+          "409": {
+            "description": "Offering is already closed or finalized on Protocol V2 (`Cannot finalize issuance: IssuanceNotActive`)."
           }
         }
       }

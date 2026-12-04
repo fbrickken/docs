@@ -4,9 +4,26 @@ description: 'New tokens are created on Protocol V2. What changes for your integ
 icon: 'layer-group'
 ---
 
+import ProtocolV2Spenders from '/snippets/protocol-v2-spenders.mdx';
+
 Brickken uses Protocol V2 for new tokenizations on networks with a V2 factory. Operations on an
 existing token use the protocol version of that token. The same `POST /prepare-transactions` endpoint
 and sign-and-send flow apply to both versions.
+
+## V1 vs V2 at a glance
+
+| Area | Protocol V1 | Protocol V2 |
+| --- | --- | --- |
+| Token contracts | Legacy STO / ERC-20 contracts | `STO7943` (4), `DTO7943` (5), `ERC7943` (1), `ERC20` (0) |
+| `newTokenization` `transactions` shape | Array of unsigned transactions | Single unsigned transaction object (`info` includes `factoryAddress`, `feeToken`, `feeAmount`) |
+| Token creation fee | None on chain | Signer approves `feeToken` to `factoryAddress` for at least `feeAmount` |
+| `preMints` / `initialHolders` | Supported | Rejected (`400`) — mint after deployment with `mintToken` |
+| `newSto` flow | Single prepare call | Staged: `tokenSetup` -> `202 wait-and-retry` (escrow setup) -> `issuance`; requires Subscription Agreement + By-laws |
+| `newInvest` spender | Token `escrowAddress` | Network `universalEscrowAddress` (preflight allowance check at prepare time) |
+| `dividendDistribution` spender | `tokenAddress` | Network `paymentHandlerAddress` (`STO7943` assets only, including `FUND` and `REVENUE_SHARE`) |
+| Whitelisting | Single-direction / legacy whitelist | Single `multicall` enabling send + receive; requires `WHITELIST_ROLE` (`403`) |
+| `burnToken` | Supported | Returns `403` (`V2 burnToken requires BURNER_ROLE on the signer wallet`); `400` for V2 `STABLECOIN` |
+| Simulation before prepare | Limited | Every prepare is simulated against the chain and returns decoded revert reasons |
 
 ## Which version a token uses
 
@@ -16,10 +33,13 @@ and sign-and-send flow apply to both versions.
 - **Existing tokens keep their version.** A token created on Protocol V1 stays on V1, and its
   operations keep following the V1 flow. Every later call branches on the token's own version, so
   you never send a version either.
-- **Networks are enabled one by one.** In Sandbox, Ethereum Sepolia runs Protocol V2. Check
-  [`get-network-info`](/api-reference/endpoint/get-network-info) for any other network:
-  `universalEscrowAddress` and `paymentHandlerAddress` are set where Protocol V2 is active and `null`
-  where it is not. A network with no tokenization factory answers `newTokenization` with
+- **Networks are enabled one by one.** In Sandbox, Ethereum Sepolia (`11155111` / `aa36a7`) runs
+  Protocol V2; Ethereum Mainnet (`1`), BNB Smart Chain Testnet (`97` / `61`), ADI Network AB Testnet
+  (`99999` / `1869f`), and Taiko Hoodi Testnet (`167013` / `28c65`) are also seeded in the V2
+  deployment registry. Always check [`GET /get-network-info`](/api-reference/endpoint/get-network-info)
+  (requires `x-api-key`) as the live source of truth for any chain: `universalEscrowAddress` and
+  `paymentHandlerAddress` are non-null where Protocol V2 is active and `null` where it is not. A
+  network with no tokenization factory answers `newTokenization` with
   `Tokenization is not available on the requested chain`.
 
 V2 ERC-7943 contracts check sender and recipient whitelists on chain. Privileged actions require an
@@ -27,14 +47,18 @@ on-chain role on the signing wallet. Stablecoins use an ERC-20 contract.
 
 | Business `tokenType` you send to `newTokenization` | V2 contract | Decimals |
 | --- | --- | --- |
-| `EQUITY`, `EQUITY_ERIR`, `STO_ERIR`, `FUND`, `RWA_TOKEN`, `PROFIT_SHARING` | `STO7943` (4) | Always 18 |
+| `EQUITY`, `EQUITY_ERIR`, `STO_ERIR`, `FUND`, `REVENUE_SHARE`, `RWA_TOKEN`, `PROFIT_SHARING` | `STO7943` (4) | Always 18 |
 | `DEBT`, `BILL_FACTORING` | `DTO7943` (5) | Always 18 |
 | `ICO` | `ERC7943` (1) | Always 18 |
 | `STABLECOIN` | `ERC20` (0) | As requested |
 
-Send `tokenType: "FUND"` to create a fund. The asset keeps `FUND` as its business type and the factory
-uses contract type `4` (`STO7943`). `REVENUE_SHARE`, numeric contract types, and unknown business
-types return **400** on V2 `newTokenization`.
+Send `FUND` or `REVENUE_SHARE` for a fund. The dashboard tokenization wizard uses `REVENUE_SHARE`. Both values select
+`STO7943` (4), and the asset keeps the business type you send. Numeric contract types and unknown
+business types return **400** on V2 `newTokenization`.
+
+### Approval spenders (V1 vs V2)
+
+<ProtocolV2Spenders />
 
 ## Every prepare is simulated
 
@@ -49,32 +73,65 @@ would revert is rejected at prepare time with the decoded reason, for example
 [`newTokenization`](/api-reference/endpoint/prepare-newTokenization) keeps its fields, with these
 differences on V2:
 
-- `transactions` in the response is a **single transaction object**, not an array.
+- `transactions` in the response is a **single transaction object**, not an array. Normalize it before
+  signing (`const txs = Array.isArray(res.transactions) ? res.transactions : [res.transactions]`).
 - `info` carries `factoryAddress`, plus `feeToken` and `feeAmount`: the token-creation fee, paid by
   the signer. The signer needs an allowance to `factoryAddress` for at least `feeAmount` of `feeToken`
   before you send, or the simulation fails.
-- `preMints` and `initialHolders` are rejected. Create the token first, then
+- `preMints` and `initialHolders` are rejected (**400**). Create the token first, then
   [`mintToken`](/api-reference/endpoint/prepare-mintToken) to the holders.
 - `initialTokenSupply` and `shareholders` are ignored: a V2 token starts with zero supply.
 - `DEBT` and `BILL_FACTORING` require a positive `supplyCap` and an explicit `debtInterestRate`.
   Enter the rate as a percentage from 0 to 100, with up to two decimal places. Zero is valid.
 
+Example V2 `newTokenization` response:
+
+```json
+{
+  "transactions": {
+    "from": "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
+    "to": "0xFactoryAddress...",
+    "value": "0x00",
+    "nonce": 42,
+    "chainId": 11155111,
+    "data": "0x...",
+    "type": 2,
+    "maxPriorityFeePerGas": "1500000000",
+    "maxFeePerGas": "3000000000",
+    "gasLimit": "0x186a00"
+  },
+  "info": {
+    "tokenizerEmail": "tokenizer@example.com",
+    "tokenSymbol": "EXMPL",
+    "factoryAddress": "0xFactoryAddress...",
+    "feeToken": "0xFeeTokenAddress...",
+    "feeAmount": "100000000000000000000"
+  },
+  "txId": "0x46adea7bdf49c576a760102e0d6bc9ecd650b3998588cd3d7f576a7973426aad"
+}
+```
+
 ### whitelist
 
 A V2 whitelist is one `multicall` on the token that enables both sending and receiving for each
-address. The signer needs the token's `WHITELIST_ROLE`, otherwise the prepare fails with
+address. The signer needs the token's `WHITELIST_ROLE`, otherwise the prepare fails with **403**
 `Signer <address> does not have WHITELIST_ROLE on token <address>`.
-[`get-whitelist-status`](/api-reference/endpoint/get-whitelist-status) reports an address as whitelisted
-only when it can both send and receive.
+[`get-whitelist-status`](/api-reference/endpoint/get-whitelist-status) and
+[`get-balance-whitelist`](/api-reference/endpoint/get-balance-whitelist) report an address as
+whitelisted only when it can both send and receive.
 
 ### mintToken
 
 Mints are grouped in one `multicall` on the token. When some recipients still need whitelisting, the
 response holds two transactions, the whitelist first and the mint second. Sign and send them in order.
+Submitting an identical mint while an earlier batch is still in flight returns **409**
+`MINT_OPERATION_IN_PROGRESS`.
 
 ### approve, transferFrom, transferTo
 
-Unchanged: standard ERC-20 calldata. The token still enforces its whitelists when the transfer executes.
+Unchanged: standard ERC-20 calldata. The token still enforces its on-chain sender and recipient
+whitelists when transfers execute. For `approve`, make sure `spenderAddress` uses the V2 contract
+(`factoryAddress`, `universalEscrowAddress`, or `paymentHandlerAddress` — see the table above).
 
 ### burnToken
 
@@ -82,34 +139,109 @@ Unchanged: standard ERC-20 calldata. The token still enforces its whitelists whe
   Burning a V2 token through the API is **not available yet**. A V2 token only lets a wallet that holds
   `BURNER_ROLE` burn, and issuer wallets do not hold that role, so
   [`burnToken`](/api-reference/endpoint/prepare-burnToken) on a V2 token answers **403**
-  `V2 burnToken requires BURNER_ROLE on the signer wallet` before estimating any gas. V1 tokens are not
-  affected.
+  `V2 burnToken requires BURNER_ROLE on the signer wallet` before estimating any gas (and **400** for
+  a V2 ERC-20 `STABLECOIN`). V1 tokens are not affected.
 </Warning>
 
 ### newSto
 
 [`newSto`](/api-reference/endpoint/prepare-newSto) validates the offering terms before preparing a
-transaction. Publish both the Subscription Agreement and the By-laws. New start dates require five
-minutes of lead time, and offerings can last up to one year. See the [V2 offering rules](/api-reference/endpoint/prepare-newSto#protocol-v2-offering-rules)
+transaction. Publish both the Subscription Agreement (`subscriptionAgreement`) and the By-laws
+(`legalDocs`) via [`PATCH /patch-token-docs`](/api-reference/endpoint/update-docs). `ICO` and
+`STABLECOIN` tokens are rejected (**400**). New start dates require five minutes of lead time, and
+offerings can last up to one year. See the [V2 offering rules](/api-reference/endpoint/prepare-newSto#protocol-v2-offering-rules)
 for cap, ticket, price, and supply validation.
 
-An offering can require several calls while Brickken configures the token and the Universal Escrow.
+An offering can require several calls while Brickken configures the token and the Universal Escrow:
+
+```mermaid
+stateDiagram-v2
+  [*] --> tokenSetup: POST newSto
+  tokenSetup --> escrowSetup: Sign & send tokenSetup, wait for confirmation, repeat POST newSto
+  escrowSetup --> escrowSetup: HTTP 202 (transactions null, nextAction wait-and-retry)
+  escrowSetup --> issuance: Repeat POST newSto when Brickken finishes setup
+  issuance --> [*]: Sign & send issuance tx (offering created)
+```
 
 - When `nextAction` is `"wait-and-retry"`, including **202** responses, wait and repeat
   `newSto` with the same body. Any returned transaction ID refers to a transaction already tracked by
   Brickken.
-- If the response calls for signing, sign and send the returned transaction. After a confirmed
-  `tokenSetup`, repeat `newSto` with the same body. The issuance transaction creates the offering.
+- If the response calls for signing (`stage: "tokenSetup"` or `stage: "issuance"`), sign and send
+  the returned transaction. After a confirmed `tokenSetup`, repeat `newSto` with the same body. The
+  `issuance` transaction creates the offering.
 - If the offering terms change, the API can replace an unsigned issuance prepared with older terms.
   An issuance already broadcast must settle first.
 - A failed fee configuration returns **409**. Contact Brickken if it fails.
+
+Example staged `newSto` responses:
+
+```json
+// Stage 1: HTTP 200 — tokenSetup (sign and send, then retry newSto with the same body)
+{
+  "stage": "tokenSetup",
+  "transactions": [
+    {
+      "from": "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
+      "to": "0xTokenAddress...",
+      "value": "0x00",
+      "nonce": 43,
+      "chainId": 11155111,
+      "data": "0x...",
+      "type": 2
+    }
+  ],
+  "txId": "0x...",
+  "info": {
+    "tokenSymbol": "EXMPL",
+    "tokenizerEmail": "tokenizer@example.com"
+  }
+}
+```
+
+```json
+// Stage 2: HTTP 202 — escrowSetup in progress (do not sign; wait and retry newSto)
+{
+  "stage": "escrowSetup",
+  "nextAction": "wait-and-retry",
+  "transactions": null,
+  "txId": null,
+  "info": {
+    "tokenSymbol": "EXMPL",
+    "message": "Escrow setup in progress"
+  }
+}
+```
+
+```json
+// Stage 3: HTTP 200 — issuance (sign and send to create the offering)
+{
+  "stage": "issuance",
+  "transactions": [
+    {
+      "from": "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
+      "to": "0xUniversalEscrowAddress...",
+      "value": "0x00",
+      "nonce": 44,
+      "chainId": 11155111,
+      "data": "0x...",
+      "type": 2
+    }
+  ],
+  "txId": "0x...",
+  "info": {
+    "tokenSymbol": "EXMPL",
+    "tokenizerEmail": "tokenizer@example.com"
+  }
+}
+```
 
 ### newInvest
 
 On V2 the investor buys from the network's `UniversalEscrow`:
 
-- The investor must approve the payment token to the escrow first. Without that allowance the prepare
-  fails with `Insufficient payment token allowance. Prepare and confirm the approval before investing.`
+- The investor must approve the payment token to `universalEscrowAddress` (from
+  [`GET /get-network-info`](/api-reference/endpoint/get-network-info)) first. Without that allowance
+  the prepare fails with `Insufficient payment token allowance. Prepare and confirm the approval before investing.`
 - The minimum ticket applies, except when the amount left in the offering is smaller than it.
 - An investment larger than what is left is accepted, and the escrow takes only the remaining amount.
 
@@ -121,14 +253,17 @@ close transaction, track its hash instead of preparing a new one.
 
 ### claimTokens
 
-One claim per investor, prepared and sent like any other transaction.
+One claim per investor, prepared and sent like any other transaction. If a matching `closeOffer`
+transaction is still settling on chain, `claimTokens` returns HTTP **202** with
+`nextAction: "wait-and-retry"` — wait briefly and retry the same call.
 
 ### dividendDistribution
 
 [`dividendDistribution`](/api-reference/endpoint/prepare-dividendDistribution) on V2 supports
-`STO7943` assets, including `FUND`. The signer needs the payment distributor role for the asset.
-Approve the payment token to the network's `paymentHandlerAddress` from
+`STO7943` assets, including `FUND` and `REVENUE_SHARE`. The signer needs the payment distributor
+role for the asset. Approve the payment token to the network's `paymentHandlerAddress` from
 [`get-network-info`](/api-reference/endpoint/get-network-info) before preparing the distribution.
+Calling `dividendDistribution` on a V2 `DTO7943` asset (`DEBT` or `BILL_FACTORING`) returns **400**.
 
 ### Debt and Bill Factoring repayments
 
@@ -140,8 +275,30 @@ Repayments use the payment token from the first confirmed offering. Keep that pa
 subsequent offerings on the same asset. The dashboard can resume an active repayment while its
 required steps confirm.
 
-The public API's `dividendDistribution` method is limited to `STO7943` on V2. Initiate DTO7943
+The public API's `dividendDistribution` method is limited to `STO7943` on V2. Initiate `DTO7943`
 repayments from the dashboard.
+
+### Net Asset Value (NAV)
+
+On Protocol V2, NAV is available only for `DEBT` and `BILL_FACTORING` assets. The investor view
+displays it when the asset has NAV enabled and a published configuration or visible published report.
+
+### Additional Protocol V2 methods and `client-broadcast` reconciliation
+
+Beyond the core lifecycle methods documented in the endpoint reference, `POST /prepare-transactions`
+also exposes three V2-specific methods:
+
+- **`claimDividends`** — prepares a claim transaction for pending V2 `STO7943` dividend payouts and
+  `DTO7943` debt repayments for an eligible investor wallet.
+- **`partialWithdraw`** — prepares a partial withdrawal of raised funds from `UniversalEscrow` once
+  an active V2 offering has reached its soft cap.
+- **`offchainReport`** — records a Brickken-relayed off-chain investment against a V2 offering when
+  payment settles outside the chain.
+
+For any prepared operation using `executionMode: "client-broadcast"`, broadcast the signed
+transaction through your own RPC and then call [`POST /send-transactions`](/api-reference/endpoint/send)
+with `{ "txId": "<txId>", "txHash": "0x..." }` to reconcile the mined receipt with Brickken without
+rebroadcasting.
 
 ## Changes for every token, V1 included
 
@@ -172,14 +329,15 @@ This release also changes behaviour that does not depend on the token's version.
     `Transaction not found`.
   </Accordion>
   <Accordion title="Read endpoints">
-    - [`get-network-info`](/api-reference/endpoint/get-network-info) adds `paymentHandlerAddress` and
-      `universalEscrowAddress`.
+    - [`get-network-info`](/api-reference/endpoint/get-network-info) requires `x-api-key` and adds
+      `paymentHandlerAddress` and `universalEscrowAddress`.
+    - [`get-token-info`](/api-reference/endpoint/get-token-info) requires `chainId` whenever
+      `tokenSymbol` is provided (`400 chainId is required when tokenSymbol is provided`); omit both to
+      list all tokens owned by the API key. `maxTokenSupply` is a decimal serialized as a string.
     - A missing offering answers **404** `Sto not found`.
     - [`get-stos`](/api-reference/endpoint/get-stos), [`get-sto-by-id`](/api-reference/endpoint/get-sto-by-id),
       and [`get-sto-balance`](/api-reference/endpoint/get-sto-balance) report an offering as
       `SCHEDULED` before its start date. It still occupies the token's active offering slot.
-    - `maxTokenSupply` in [`get-token-info`](/api-reference/endpoint/get-token-info) is a decimal
-      serialized as a string.
   </Accordion>
 </AccordionGroup>
 

@@ -375,6 +375,16 @@
       "source": "/rams",
       "destination": "/api-reference/endpoint/rams-overview",
       "permanent": false
+    },
+    {
+      "source": "/protocol-v2",
+      "destination": "/api-reference/guides/protocol-v2",
+      "permanent": false
+    },
+    {
+      "source": "/v2",
+      "destination": "/api-reference/guides/protocol-v2",
+      "permanent": false
     }
   ],
   "contextual": {

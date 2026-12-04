@@ -102,18 +102,18 @@ Use the [Dapp API](/api-reference/introduction) when you have a Brickken API key
 export BRICKKEN_API_KEY="YOUR_BRICKKEN_API_KEY"
 ```
 
-The skill guides the agent toward API-key authenticated endpoints, request bodies, response examples, and transaction preparation or send flows.
+The skill guides the agent toward API-key authenticated endpoints (including [Protocol V2](/api-reference/guides/protocol-v2) tokenizations, offering rules, V2 spenders, and Sandbox direct KYC approval), request bodies, response examples, and transaction preparation, signing, send, and client-broadcast reconciliation flows.
 
 ### Agentic API
 
-Use the [Agentic API](/api-reference/endpoint/agentic-methods-x402) when you want x402-paid flows without a Brickken API key. It runs on Base mainnet (`8453`) and Base Sepolia (`84532`).
+Use the [Agentic API](/api-reference/endpoint/agentic-methods-x402) when you want x402-paid flows without a Brickken API key. It runs on Base mainnet (`8453`), Base Sepolia (`84532`), and Ethereum Sepolia (`11155111` for RAMS mandates).
 
 ```bash
 export BRICKKEN_PRIVATE_KEY="0xYOUR_PRIVATE_KEY"
 export BRICKKEN_RPC_URL="https://sepolia.base.org"   # Base Sepolia
 ```
 
-Preparing an operation is free in `brickken-relayed` mode; client-controlled modes split the x402 USDC charge between prepare and send. In the recommended `brickken-relayed` mode the private key signs only the x402 payment, and Brickken's relayer signs, pays native gas, and broadcasts the operation — so you do not need to sign the blockchain transaction or hold native gas. In `client-signed` mode the key also signs the prepared transaction locally. Never send a private key to the Brickken API.
+All direct REST, SDK, CLI, and Brickken MCP flows sign transactions client-side (`client-signed` default or `client-broadcast`) and split x402 charges evenly between prepare and send. Never send a private key to the Brickken API. For relayed execution where Brickken signs and pays gas, see [Base MCP](/mcp/base-mcp).
 
 <Warning>
 Do not paste production API keys or private keys into shared chats, tickets, terminals, or logs. Use your agent client's secret store or local environment variables.

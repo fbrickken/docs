@@ -24,8 +24,12 @@ This endpoint accepts `multipart/form-data` with the following fields:
 
 ### Optional File Fields
 - **`tokenLogotype`** (image file): Logo image for the token (uploaded to S3)
-- **`subscriptionAgreement`** (PDF file): Subscription agreement document (uploaded to IPFS)
-- **`legalDocs`** (PDF file): Legal documentation (uploaded to IPFS)
+- **`subscriptionAgreement`** (PDF file): Subscription Agreement document (uploaded to IPFS)
+- **`legalDocs`** (PDF file): By-laws / legal documentation (uploaded to IPFS)
+
+<Note>
+  **Required for Protocol V2 `newSto`:** Before launching a Protocol V2 offering with [`newSto`](/api-reference/endpoint/prepare-newSto), you must upload **both** `subscriptionAgreement` (Subscription Agreement) and `legalDocs` (By-laws) for the token.
+</Note>
 
 ## Example Request
 

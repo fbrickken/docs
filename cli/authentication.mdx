@@ -5,13 +5,12 @@ description: 'Dapp API, KYC, faucet, API-key-or-x402 reads, private-key signing,
 
 ## What the CLI can authenticate
 
-The CLI uses endpoint-specific authentication. Dapp API transaction methods and JSON endpoints require an API key. Client-controlled Agentic API and RAMS writes use an API key when configured and otherwise fall back to x402; relayed writes use x402. KYC link creation requires an API key, while the BKN faucet, agent getters, and RAMS reads use an API key when configured and otherwise fall back to x402.
+The CLI uses endpoint-specific authentication. Dapp API transaction methods and JSON endpoints require an API key. Agentic API and RAMS writes use an API key when configured and otherwise fall back to x402. KYC link creation requires an API key, while the BKN faucet, agent getters, and RAMS reads use an API key when configured and otherwise fall back to x402.
 
 | Request | Credential the CLI sends |
 | --- | --- |
 | Dapp transaction methods (`newTokenization`, `newSto`, `mintToken`, and other Dapp methods) | `x-api-key` (required) |
-| Client-controlled Agentic/RAMS writes | `x-api-key` if configured, otherwise x402 |
-| Relayed Agentic/RAMS writes | x402 only |
+| Agentic and RAMS writes (`client-signed` / `client-broadcast`) | `x-api-key` if configured, otherwise x402 |
 | `kyc create-link` | `x-api-key` (required) |
 | `faucet bkn` (Sandbox/Forge) | Exactly one: `x-api-key`, or 0.01 USDC x402 with a private key |
 | `agent list`, `info`, `transactions` | `x-api-key` if configured, otherwise x402 |
@@ -20,21 +19,23 @@ The CLI uses endpoint-specific authentication. Dapp API transaction methods and 
 | `dapp get`, `dapp request` | `x-api-key` (required) |
 
 <Note>
-The CLI supports Dapp API transaction methods through `brickken tx prepare --method <method>` and Dapp API JSON endpoints through `brickken dapp get` or `brickken dapp request`. Multipart file uploads such as `/patch-token-docs` remain REST-only.
+The CLI supports Dapp API transaction methods through `brickken tx prepare --method <method>` and Dapp API JSON endpoints through `brickken dapp get` or `brickken dapp request`. Multipart file uploads such as `/patch-token-docs` (required before Protocol V2 `newSto`) remain REST-only.
 
 Use the [MCP server](/mcp/introduction) or [REST API](/api-reference/introduction) when you need multipart uploads or the full typed Dapp API surface.
 </Note>
 
 ## Write authentication
 
-Transaction authentication depends on the method and execution mode:
+Transaction authentication depends on the method and credentials:
 
-1. In `brickken-relayed` mode, the CLI prepares for free and the send carries the full operation charge.
-2. Dapp API transaction methods use the configured API key at prepare and send; the operation is charged against the key's credits.
-3. Client-controlled Agentic API and RAMS writes use the configured API key when present. Without a key, the CLI handles the x402 challenge at each priced step.
-4. When an x402 request responds `402 Payment Required`, the CLI signs the payment locally and retries with an `X-PAYMENT` header.
+1. Dapp API transaction methods use the configured API key at prepare and send; the operation is charged against the key's credits.
+2. Agentic API and RAMS writes use the configured API key when present. Without a key, the CLI handles the x402 challenge at each priced step (half on prepare, half on send).
+3. When an x402 request responds `402 Payment Required`, the CLI signs the payment locally and retries with an `X-PAYMENT` header.
+4. In the default `client-signed` mode your local private key signs the blockchain transaction and Brickken broadcasts it. In `client-broadcast` mode your client broadcasts the signed transaction directly and reconciles `{ txId, txHash }`.
 
-In the recommended `brickken-relayed` mode the private key signs **only the x402 payment** — Brickken's relayer signs and broadcasts the operation. In the default `client-signed` mode the same key also **signs the blockchain transaction** locally.
+<Note>
+For relayed execution where Brickken signs and pays gas, see [Base MCP](/mcp/base-mcp).
+</Note>
 
 ## KYC and read authentication
 
@@ -74,13 +75,17 @@ Override the base URL directly with `--base-url` or `BRICKKEN_BASE_URL` when nee
 
 ## Networks and chain IDs
 
-Pass the target chain with `--chain`. Both decimal and hex forms are accepted, and common decimal IDs are normalized automatically — for example Base Sepolia can be passed as `84532` or `14a34`.
+Pass the target chain with `--chain`. Both decimal and hex forms are accepted, and common hex IDs are normalized automatically to canonical decimal strings — for example Ethereum Sepolia can be passed as `11155111` or `0xaa36a7`.
 
-| Network | Decimal | Hex |
-| --- | --- | --- |
-| Base mainnet | `8453` | `0x2105` |
-| Base Sepolia | `84532` | `0x14a34` |
-| Ethereum Sepolia (legacy) | `11155111` | `0xaa36a7` |
+| Network | Decimal | Hex | Primary use |
+| --- | --- | --- | --- |
+| Ethereum mainnet | `1` | `0x1` | Dapp API (Protocol V2) |
+| BNB Smart Chain | `56` | `0x38` | Dapp API |
+| Polygon | `137` | `0x89` | Dapp API |
+| Base mainnet | `8453` | `0x2105` | Dapp API & Agentic API |
+| Ethereum Sepolia | `11155111` | `0xaa36a7` | Dapp API Sandbox (Protocol V2) & RAMS |
+| Base Sepolia | `84532` | `0x14a34` | Agentic API Sandbox & RAMS |
+| Polygon Amoy | `80002` | `0x13882` | Dapp API Sandbox |
 
 ## RPC URL
 
@@ -99,7 +104,7 @@ Configuration is resolved in this order (highest priority first):
 1. **Command-line flags** — `--env`, `--base-url`, `--api-key`, `--private-key`, `--rpc-url`, `--env-file`, `--json`
 2. **Environment variables** — `BRICKKEN_*` or `BKN_*`
 3. **`.env` file** in the current working directory (or the path given by `--env-file`)
-4. **Defaults** — `sandbox` environment, `client-signed` execution mode (pass `--execution-mode brickken-relayed` to opt into relayed)
+4. **Defaults** — `sandbox` environment, `client-signed` execution mode
 
 ### Global flags
 
@@ -125,4 +130,4 @@ Configuration is resolved in this order (highest priority first):
 
 ## Budget note
 
-Relayed preparation is free, while client-controlled modes split the write charge between prepare and send. Agent getters cost `0.000001 USDC` per x402 call. On Base Sepolia and other non-production environments the write reference price is commonly `0.01 USDC` per operation. Fund the wallet behind `BRICKKEN_PRIVATE_KEY` with the exact asset returned by the live challenge. See [Pricing](/api-reference/endpoint/agentic-pricing) for the execution-mode matrix and mainnet write table.
+Client-controlled x402 writes split the USDC charge evenly between prepare and send. Agent getters cost `0.000001 USDC` per x402 call. On Base Sepolia and other non-production environments the write reference price is commonly `0.01 USDC` per operation. Fund the wallet behind `BRICKKEN_PRIVATE_KEY` with the exact asset returned by the live challenge. See [Pricing](/api-reference/endpoint/agentic-pricing) for the full pricing breakdown.

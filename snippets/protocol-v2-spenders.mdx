@@ -1,0 +1,5 @@
+| Operation | Protocol V2 spender | Protocol V1 spender | Where to read it |
+| --- | --- | --- | --- |
+| `newTokenization` creation fee | `factoryAddress` | Not applicable | `info.factoryAddress` from `newTokenization` or [`GET /get-network-info`](/api-reference/endpoint/get-network-info) |
+| `newInvest` (investor payment token) | `universalEscrowAddress` | `escrowAddress` | V2: [`GET /get-network-info`](/api-reference/endpoint/get-network-info) · V1: [`GET /get-tokenizer-info`](/api-reference/endpoint/get-tokenizer-info) |
+| `dividendDistribution` (issuer payment token) | `paymentHandlerAddress` | `tokenAddress` | V2: [`GET /get-network-info`](/api-reference/endpoint/get-network-info) · V1: [`GET /get-tokenizer-info`](/api-reference/endpoint/get-tokenizer-info) |

@@ -28,8 +28,9 @@ Minting increases the token's current `totalSupply` and the recipient's balance.
 
 ## Response shape
 
-`transactions` is an array, as it is for every other prepare method. Iterate it rather than assuming
-a single entry: when a recipient still needs whitelisting, the response carries **two** transactions.
+`transactions` is an array of unsigned transactions (unlike Protocol V2 `newTokenization`, which returns a single object). Iterate the array rather than assuming a single entry: when a recipient still needs whitelisting, the response carries **two** transactions.
+
+On **Protocol V2**, all recipient mints are batched into a single `multicall` transaction on the token contract (preceded by a whitelist `multicall` when needed). Repeating an identical mint while an earlier batch is still in flight returns **409** `MINT_OPERATION_IN_PROGRESS`.
 
 When no recipient needs whitelisting:
 

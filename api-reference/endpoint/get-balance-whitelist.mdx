@@ -41,6 +41,7 @@ always `"0"`, whatever the real balance is. Read `tokenBalance` (formatted with 
 </Warning>
 
 Both the balance and the whitelist flag are read from the token contract, so `balanceSource` is always
-`blockchain`. If you already know the wallet address and only need the whitelist flag, use
+`blockchain`. On **Protocol V2** ERC-7943 tokens, `isWhitelisted` returns `true` only when the address
+can **both send and receive**. If you already know the wallet address and only need the whitelist flag, use
 [`GET /get-whitelist-status`](/api-reference/endpoint/get-whitelist-status) — it does not require the address to
 be registered as an investor under an email.

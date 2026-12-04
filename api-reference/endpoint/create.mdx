@@ -11,43 +11,49 @@ Prepares unsigned transactions for various blockchain operations. This endpoint 
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `chainId` | string | Yes | Blockchain network identifier (hex format) |
+| `chainId` | string | Yes | Blockchain network identifier (decimal or hex, e.g. `11155111` or `aa36a7`) |
 | `method` | string | Yes | Transaction method type |
-| `signerAddress` | string | Conditional | Address that will sign the transaction. Most methods require it; `newInvest` and `claimTokens` can use `investorAddress` as the signer. |
+| `signerAddress` | string | Conditional | Address that will sign the transaction. Most methods require it (for `newSto`, `whitelist`, `dividendDistribution`, and `closeOffer`, the API derives `signerAddress` and `tokenizerEmail` from your API key); `newInvest` and `claimTokens` use `investorAddress`. |
+| `executionMode` | string | No | `client-signed` (default) or `client-broadcast` (broadcast yourself and reconcile via `{ txId, txHash }`). |
 
 ## Supported Methods
 
 | Method | Description |
 |--------|-------------|
-| `newTokenization` | Create a new tokenized asset. |
+| `newTokenization` | Create a new tokenized asset (Protocol V2 on active chains). |
 | `mintToken` | Mint tokens to one or more investors. |
 | `whitelist` | Whitelist or blacklist investor wallets. |
-| `burnToken` | Burn tokens from the signer balance. |
+| `burnToken` | Burn tokens from the signer balance (V1 only; V2 returns `403 V2 burnToken requires BURNER_ROLE on the signer wallet`, `400` for V2 `STABLECOIN`). |
 | `transferFrom` | Transfer tokens from an approved owner address. |
 | `transferTo` | Transfer tokens from the signer address. |
 | `approve` | Approve token spending. |
-| `dividendDistribution` | Distribute payment-token dividends. |
-| `newSto` | Create a Security Token Offering. |
+| `dividendDistribution` | Distribute payment-token dividends (`STO7943` only on V2). |
+| `newSto` | Create a Security Token Offering (staged flow on V2). |
 | `newInvest` | Prepare an STO investment. |
-| `claimTokens` | Claim tokens from a successful STO. |
+| `claimTokens` | Claim tokens from a successful STO (or refund on rollback). |
 | `closeOffer` | Close an active STO. |
+
+Additional Protocol V2 methods (`claimDividends`, `partialWithdraw`, `offchainReport`) are summarized in [Protocol V2](/api-reference/guides/protocol-v2#additional-protocol-v2-methods-and-client-broadcast-reconciliation).
 
 ## Response Format
 
 The response includes the transaction details, metadata, and a unique transaction ID that must be saved for use with the `/send-transactions` endpoint.
 
-**Important:** The `txId` is NOT a blockchain transaction hash - it's an internal identifier used to link the prepared transactions with the send operation.
+**Important:** The `txId` is NOT a blockchain transaction hash — it is an internal identifier used to link the prepared transactions with the send operation.
 
 ### Response Fields
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `transactions` | array | Array of unsigned transaction objects ready for signing |
-| `info` | object | Metadata about the operation including emails and token symbol |
-| `txId` | string | Unique identifier for this transaction batch (required for `/send-transactions`) |
+| `transactions` | object \| array \| null | Single unsigned transaction object (e.g. V2 `newTokenization`), array of unsigned transaction objects, or `null` on HTTP `202` `wait-and-retry` responses. Normalize non-null values to an array before signing. |
+| `info` | object | Metadata about the operation (emails, token symbol, V2 fee details `factoryAddress`/`feeToken`/`feeAmount`, payment token info, etc.) |
+| `txId` | string \| string[] \| null | Unique identifier(s) for this prepared batch (required for `/send-transactions`), or `null` on HTTP `202` `wait-and-retry` responses |
+| `stage` | string | Optional Protocol V2 stage (`tokenSetup`, `escrowSetup`, `issuance`) on staged flows such as `newSto` |
+| `nextAction` | string | Optional Protocol V2 instruction (`sign-and-broadcast` or `wait-and-retry`) |
 
 **Next Steps:**
-1. Sign each transaction in the `transactions` array
-2. Submit the signed transactions along with the `txId` to `/send-transactions`
+1. If `nextAction === "wait-and-retry"` (including HTTP `202`), wait briefly and repeat the same prepare request.
+2. Otherwise normalize `transactions` to an array and sign each transaction in order.
+3. Submit the signed transactions along with `txId` to `/send-transactions` (or broadcast yourself and submit `{ txId, txHash }` in `client-broadcast` mode).
 
 <NextSignAndSend />

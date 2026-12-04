@@ -39,7 +39,8 @@ What finalization does depends on whether the raise reached `minRaiseUSD`, the o
 
 ## Notes
 
-- Only the issuer of the offering can close it.
+- Only the issuer of the offering can close it. The API derives `tokenizerEmail` and `signerAddress` from your API key and enforces token ownership (`403 API key does not own token symbol "<SYMBOL>" (or it does not exist).`).
+- On **Protocol V2**, closing finalizes the issuance on `UniversalEscrow` and withdraws raised funds directly to the signer wallet. Calling `closeOffer` on an already-closed V2 offering returns **409** `Cannot finalize issuance: IssuanceNotActive`.
 - Existing investments remain valid throughout; nothing is lost by waiting for the window to end.
 - Finalization is irreversible once the transaction is confirmed.
 

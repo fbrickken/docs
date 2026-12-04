@@ -18,11 +18,39 @@ Prepares unsigned transactions for creating a new tokenized asset. Use `POST /pr
 ## Prerequisites
 
 - Use `name` for the asset name. Older clients can send `tokenName` as an alias.
-- Use `tokenType: "FUND"` to create a V2 fund. The asset type remains `FUND` and its contract is
-  `STO7943` (4). A V2 factory rejects `REVENUE_SHARE` with **400**.
+- Send `FUND` or `REVENUE_SHARE` to create a V2 fund. The dashboard tokenization wizard uses `REVENUE_SHARE`. Both deploy `STO7943` (4), and the asset keeps the business type you send.
 - For V2 `DEBT` and `BILL_FACTORING`, send a positive `supplyCap` and an explicit
   `debtInterestRate` (0 to 100 percent, up to two decimal places).
+- For V2 `STABLECOIN`, pass `decimals` as desired; all other V2 token types always use 18 decimals.
+- Ensure the signer wallet has approved `info.feeToken` to `info.factoryAddress` for at least `info.feeAmount` before broadcasting a V2 tokenization.
 - After sending, wait until the tokenization succeeds before using its symbol in `newSto`, `mintToken`, or `whitelist`.
 - Use [`GET /get-token-info`](/api-reference/endpoint/get-token-info) to inspect the exact symbols available to the API key.
+
+## Example Protocol V2 response
+
+```json
+{
+  "transactions": {
+    "from": "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
+    "to": "0xFactoryAddress...",
+    "value": "0x00",
+    "nonce": 42,
+    "chainId": 11155111,
+    "data": "0x...",
+    "type": 2,
+    "maxPriorityFeePerGas": "1500000000",
+    "maxFeePerGas": "3000000000",
+    "gasLimit": "0x186a00"
+  },
+  "info": {
+    "tokenizerEmail": "tokenizer@example.com",
+    "tokenSymbol": "EXMPL",
+    "factoryAddress": "0xFactoryAddress...",
+    "feeToken": "0xFeeTokenAddress...",
+    "feeAmount": "100000000000000000000"
+  },
+  "txId": "0x46adea7bdf49c576a760102e0d6bc9ecd650b3998588cd3d7f576a7973426aad"
+}
+```
 
 <NextSignAndSend />

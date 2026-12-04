@@ -3,29 +3,29 @@ title: 'tx'
 description: 'API-key or x402 prepare, sign, send, and status flows for Brickken Dapp and Agentic API methods.'
 ---
 
-`brickken tx` exposes the raw [API transaction flow](/api-reference/introduction#api-flow) for Dapp and Agentic API methods. Use it when you want full control over the payload, need to call a specific backend method directly, or want to inspect the unsigned transaction before broadcasting. Dapp API methods use the configured API key; client-controlled Agentic and RAMS methods use the key when configured and otherwise use x402.
+`brickken tx` exposes the raw [API transaction flow](/api-reference/introduction#transaction-flow) for Dapp and Agentic API methods. Use it when you want full control over the payload, need to call a specific backend method directly, or want to inspect the unsigned transaction before broadcasting. Dapp API methods use the configured API key; client-controlled Agentic and RAMS methods use the key when configured and otherwise use x402.
 
 | Subcommand | Purpose |
 | --- | --- |
 | `brickken tx prepare` | Prepare a raw transaction payload (optionally `--execute`) |
 | `brickken tx sign` | Sign a prepared transaction locally |
-| `brickken tx send` | Send signed transaction payloads |
-| `brickken tx status` | Look up a broadcast transaction by hash |
+| `brickken tx send` | Send signed transaction payloads or reconcile a client-broadcast `txHash` |
+| `brickken tx status` | Look up a transaction by on-chain hash or prepared `txId` |
 
 ## tx prepare
 
-Prepare a raw transaction for any method. Dapp API methods use the configured API key and consume the method's credits; eligible Agentic and RAMS methods use the key when configured and otherwise use x402. Relayed preparation is free. With `--execute`, the CLI also sends to `/send-transactions`; API-key-authenticated Dapp sends use the key, while x402 sends pay the operation charge. The `--execution-mode brickken-relayed` mode lets Brickken's relayer sign and broadcast (omit `--signer-address`) and always uses x402; the default `client-signed` mode signs locally with the configured private key first.
+Prepare a raw transaction for any method. Dapp API methods use the configured API key and consume the method's credits; eligible Agentic and RAMS methods use the key when configured and otherwise use x402. With `--execute`, the CLI signs and sends to `/send-transactions`; API-key-authenticated Dapp sends use the key, while x402 sends pay the operation charge. The default `client-signed` mode signs locally with the configured private key and submits to Brickken for broadcast; `client-broadcast` lets you sign and broadcast via your own RPC and reconcile `{ txId, txHash }`.
 
 | Flag | Type | Required | Description |
 | --- | --- | --- | --- |
 | `--method <method>` | string | Yes | Brickken transaction method |
-| `--chain <chain>` | string | No | Chain identifier (`8453` Base, `84532` Base Sepolia, `11155111` Ethereum Sepolia) |
-| `--execution-mode <mode>` | string | No | `client-signed` (default) or `brickken-relayed` (recommended) |
-| `--signer-address <address>` | string | No | Signer wallet address (required for `client-signed`) |
+| `--chain <chain>` | string | No | Chain identifier (decimal or hex: `1` Ethereum, `56` BNB, `137` Polygon, `8453` Base, `11155111` Ethereum Sepolia, `84532` Base Sepolia, `80002` Polygon Amoy) |
+| `--execution-mode <mode>` | string | No | `client-signed` (default) or `client-broadcast` |
+| `--signer-address <address>` | string | No | Signer wallet address |
 | `-f, --file <path>` | string | No | JSON/YAML input file (merged with CLI flags) |
-| `--execute` | flag | No | Send and pay the x402 charge (otherwise prepare-only) |
+| `--execute` | flag | No | Sign and send (or broadcast and reconcile in `client-broadcast` mode) instead of prepare-only |
 
-Supported Dapp transaction methods include `newTokenization`, `newSto`, `newInvest`, `claimTokens`, `closeOffer`, `mintToken`, `whitelist`, `burnToken`, `transferFrom`, `transferTo`, `approve`, and `dividendDistribution`. Agentic token methods include `agentCreateToken`, `agentMintToken`, `agentBurnToken`, `agentTransferToken`, `agentTransferFromToken`, and `agentApproveToken` (and the `agentApprove` alias, normalized to `agentApproveToken`). Agent identity, reputation, and RAMS methods are also accepted. You can also set `executionMode` directly in the `--file` body. See the [Dapp API reference](/api-reference/introduction) and [Agentic Methods with x402](/api-reference/endpoint/agentic-methods-x402) for each method's fields.
+Supported Dapp transaction methods include `newTokenization`, `newSto`, `newInvest`, `claimTokens`, `closeOffer`, `mintToken`, `whitelist`, `burnToken` (V1 only; V2 tokens return **403** `BURNER_ROLE`), `transferFrom`, `transferTo`, `approve`, `dividendDistribution` (`STO7943` only on V2), `claimDividends`, `partialWithdraw`, and `offchainReport`. Agentic token methods include `agentCreateToken`, `agentMintToken`, `agentBurnToken`, `agentTransferToken`, `agentTransferFromToken`, and `agentApproveToken` (and the `agentApprove` alias, normalized to `agentApproveToken`). Agent identity, reputation, and RAMS methods are also accepted. You can also set `executionMode` directly in the `--file` body. See the [Dapp API reference](/api-reference/introduction), [Protocol V2 guide](/api-reference/guides/protocol-v2), and [Agentic Methods with x402](/api-reference/endpoint/agentic-methods-x402) for each method's fields.
 
 One-shot execution from a file:
 
@@ -50,18 +50,17 @@ brickken tx prepare \
 Prefer `--file` for nested JSON, long text, or values assembled by shell scripts. A file avoids the quoting pitfalls of inline JSON. The file's keys use the backend field names (e.g. `chainId`, `signerAddress`, `metadataValue`).
 </Tip>
 
-Example Dapp API tokenization file:
+Example Dapp API tokenization file (Protocol V2):
 
 ```json
 {
   "chainId": "11155111",
   "tokenizerEmail": "issuer@example.com",
-  "signerAddress": "0xYourWhitelistedWallet",
+  "signerAddress": "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
   "name": "Example Asset",
   "tokenSymbol": "EXMPL",
   "tokenType": "RWA_TOKEN",
-  "supplyCap": "1000000",
-  "url": "https://example.com/token-docs"
+  "supplyCap": "1000000"
 }
 ```
 
@@ -72,12 +71,16 @@ export BRICKKEN_API_KEY=...
 brickken tx prepare --method newTokenization --file new-tokenization.json --json
 ```
 
+<Note>
+On Protocol V2, `newTokenization` returns `transactions` as a single object (which `brickken tx sign` handles automatically) and `info.{factoryAddress, feeToken, feeAmount}`. Approve `feeToken` to `factoryAddress` for `feeAmount` before sending.
+</Note>
+
 Example metadata file:
 
 ```json
 {
   "chainId": "84532",
-  "executionMode": "brickken-relayed",
+  "signerAddress": "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
   "agentUuid": "00000000-0000-0000-0000-000000000000",
   "metadataKey": "capabilities",
   "metadataValue": "{\"tasks\":[\"research\",\"summarization\"]}",
@@ -87,7 +90,7 @@ Example metadata file:
 
 ## tx sign
 
-Sign a prepared transaction locally with the configured private key. This step applies to `client-signed` execution only; in `brickken-relayed` mode Brickken signs the operation, so you skip signing and send the prepared `transactions` directly.
+Sign a prepared transaction (or single-object V2 `newTokenization` transaction) locally with the configured private key.
 
 | Flag | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -99,13 +102,14 @@ brickken tx sign --file prepared.json --json | tee signed.json
 
 ## tx send
 
-Send signed transactions. `--tx-id` and `--signed-tx` are repeatable for batched sends.
+Send signed transactions for Brickken to broadcast, or reconcile an already-broadcast transaction with `--tx-hash` (`client-broadcast` mode). `--tx-id` and `--signed-tx` are repeatable for batched sends.
 
 | Flag | Type | Required | Description |
 | --- | --- | --- | --- |
 | `--tx-id <value>` | string | Yes¹ | Prepared transaction ID (repeatable) |
-| `--signed-tx <value>` | string | Yes¹ | Signed transaction hex (repeatable) |
-| `-f, --file <path>` | string | No | File containing `txId` / `signedTransactions` |
+| `--signed-tx <value>` | string | Conditional¹ | Signed transaction hex (repeatable; mutually exclusive with `--tx-hash`) |
+| `--tx-hash <hash>` | string | Conditional¹ | On-chain transaction hash to reconcile a `client-broadcast` transaction without rebroadcasting |
+| `-f, --file <path>` | string | No | File containing `txId` with `signedTransactions` or `txHash` |
 
 ¹ Supply via flags or a `--file`.
 
@@ -116,23 +120,34 @@ brickken tx send \
   --json
 ```
 
+Reconcile a transaction you already broadcast yourself:
+
+```bash
+brickken tx send \
+  --tx-id "0xPreparedTxId" \
+  --tx-hash "0xAlreadyBroadcastTxHash" \
+  --json
+```
+
 <Note>
-API-key-authenticated Dapp sends use the API key's credits and do not need an x402 payment header. Relayed Agentic/RAMS sends still use x402, and x402 send batches must contain only x402-eligible prepared transactions on the same chain.
+API-key-authenticated Dapp sends use the API key's credits and do not need an x402 payment header. x402 send batches must contain only x402-eligible prepared transactions on the same chain.
 </Note>
 
 ## tx status
 
-Look up a broadcast transaction by its on-chain hash. Either `--hash` or `--tx-hash` is required.
+Look up a transaction by its on-chain hash or its prepared `txId`. Provide at least one of `--hash`, `--tx-hash`, or `--tx-id`.
 
 | Flag | Type | Required | Description |
 | --- | --- | --- | --- |
-| `--hash <hash>` | string | Yes¹ | Actual blockchain transaction hash |
-| `--tx-hash <hash>` | string | Yes¹ | Alias for `--hash` |
+| `--hash <hash>` | string | Conditional¹ | Actual blockchain transaction hash |
+| `--tx-hash <hash>` | string | Conditional¹ | Alias for `--hash` |
+| `--tx-id <txId>` | string | Conditional¹ | Prepared transaction ID returned by `tx prepare` |
 
-¹ Provide one of the two.
+¹ Provide at least one of the three.
 
 ```bash
 brickken tx status --hash 0xBlockchainTxHash --json
+brickken tx status --tx-id 0xPreparedTxId --json
 ```
 
 This maps to [`GET /get-transaction-status`](/api-reference/endpoint/get-transaction-status).

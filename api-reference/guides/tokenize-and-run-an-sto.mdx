@@ -6,7 +6,7 @@ icon: 'route'
 
 import SandboxNeedKyc from '/snippets/sandbox-needkyc.mdx';
 
-Every step below is the same three moves: **prepare** an unsigned transaction, **sign** it with your whitelisted wallet, **send** it. The examples target Sepolia (`aa36a7`) on sandbox, so nothing here moves real value.
+Every step below is the same three moves: **prepare** an unsigned transaction, **sign** it with your wallet, **send** it. The examples target Sepolia (`aa36a7`) on sandbox, which runs **Protocol V2**, so nothing here moves real value.
 
 ## Before you start
 
@@ -14,24 +14,26 @@ Every step below is the same three moves: **prepare** an unsigned transaction, *
   <Step title="Get an API key">
     [Request one](/get-started/request-api-key). Every call below needs `x-api-key`.
   </Step>
-  <Step title="Get your signer registered">
-    Brickken registers the wallet you pass as `signerAddress` in the factory. Include that address in
-    your API key request. If you did not, or you want to use a different wallet, send it to
-    [tech@brickken.com](mailto:tech@brickken.com) — there is nothing for you to do on-chain, and no
-    separate whitelist call to make.
+  <Step title="Use your tokenizer wallet">
+    An API key does **not** require a separately whitelisted factory signer. The wallet associated with
+    your API key signs `newTokenization` and becomes the asset's tokenizer. For `newSto`, `whitelist`,
+    `dividendDistribution`, and `closeOffer`, the API automatically derives `tokenizerEmail` and
+    `signerAddress` from your API key and enforces token ownership.
   </Step>
-  <Step title="Fund that wallet with native gas">
-    You broadcast the transactions, so the signer pays the gas — Sepolia ETH here.
+  <Step title="Fund that wallet with native gas (and V2 fee token)">
+    You broadcast the transactions, so the signer pays the gas — Sepolia ETH here. On Protocol V2,
+    `newTokenization` also charges a creation fee (`info.feeAmount` of `info.feeToken`) paid to
+    `info.factoryAddress`; approve `feeToken` to `factoryAddress` before sending.
   </Step>
 </Steps>
 
 <Note>
-The wallet that performs the first `newTokenization` becomes the **tokenizer** for that token. Only the tokenizer can mint it, whitelist its investors, or distribute its dividends. Transfers and burns can come from any wallet. Your API key is also scoped to the symbols it tokenized — anything else returns `Unauthorized token symbol`.
+The wallet that performs `newTokenization` becomes the **tokenizer** for that token. Only an authorized role (the tokenizer / role holder) can mint it, whitelist its investors, or distribute its dividends. On Protocol V2, ERC-7943 transfers enforce on-chain sender and recipient whitelists, and `burnToken` requires `BURNER_ROLE` (currently returning `403` through the API). Your API key is also scoped to the symbols your company owns — calling an issuer method on another symbol returns `403 API key does not own token symbol "<SYMBOL>" (or it does not exist).`
 </Note>
 
 ## The sign-and-send loop
 
-You will repeat this after every prepare, so it is worth writing once. Prepare returns `{ txId, transactions }`:
+You will repeat this after every prepare, so it is worth writing once. Prepare returns `{ txId, transactions }`. Note that Protocol V2 `newTokenization` returns `transactions` as a **single object**, while multi-step methods return an **array** — always normalize before signing:
 
 ```bash
 curl --request POST 'https://api.sandbox.brickken.com/send-transactions' \
@@ -49,8 +51,11 @@ Signing, with ethers:
 import { Wallet } from "ethers";
 
 const wallet = new Wallet(process.env.PRIVATE_KEY!);
+const unsignedTxs = Array.isArray(prepared.transactions)
+  ? prepared.transactions
+  : [prepared.transactions];
 const signedTransactions = await Promise.all(
-  prepared.transactions.map((tx) => wallet.signTransaction(tx))
+  unsignedTxs.map((tx) => wallet.signTransaction(tx))
 );
 ```
 
@@ -90,9 +95,9 @@ curl --request POST 'https://api.sandbox.brickken.com/prepare-transactions' \
   }'
 ```
 
-Use `name` for the asset name. The default `tokenType` is `EQUITY`. See [Protocol V2 token types](/api-reference/guides/protocol-v2#which-version-a-token-uses) for supported values, including `FUND`. V2 `DEBT` and `BILL_FACTORING` require a positive `supplyCap` and an explicit `debtInterestRate`.
+Use `name` for the asset name. The default `tokenType` is `EQUITY`. See [Protocol V2 token types](/api-reference/guides/protocol-v2#which-version-a-token-uses) for all 11 supported values, including `FUND` and `REVENUE_SHARE` (both deploy `STO7943`; the dashboard tokenization wizard uses `REVENUE_SHARE`). V2 `DEBT` and `BILL_FACTORING` require a positive `supplyCap` and an explicit `debtInterestRate`.
 
-Sign and send, then confirm the token exists. The endpoint lists all symbols available to your API key; use the exact confirmed symbol in every later request.
+On Protocol V2, the response returns a single `transactions` object and `info.{factoryAddress, feeToken, feeAmount}`. Ensure the signer has approved at least `feeAmount` of `feeToken` to `factoryAddress` before broadcasting (or prepare an [`approve`](/api-reference/endpoint/prepare-approve) first). Sign and send, then confirm the token exists. The endpoint lists all symbols available to your API key; use the exact confirmed symbol in every later request.
 
 ```bash
 curl 'https://api.sandbox.brickken.com/get-token-info' \
@@ -232,15 +237,15 @@ curl --request POST 'https://api.sandbox.brickken.com/prepare-transactions' \
 ```
 
 `newInvest` prepares the investment transaction only. Before calling it, the investor must already
-have a whitelisted wallet, the payment token in that wallet, and an allowance towards **this
-offering's** `escrowAddress` — prepared separately with
-[`approve`](/api-reference/endpoint/prepare-approve) and confirmed on-chain. Allowances are per
-spender, so an allowance granted for another offering does not count.
+be linked to one of your tokens (holding, whitelisted, or invited), have a whitelisted wallet, hold
+the payment token in that wallet, and have a confirmed allowance to the right spender via
+[`approve`](/api-reference/endpoint/prepare-approve):
+
+- **Protocol V2**: approve the network's `universalEscrowAddress` (from [`GET /get-network-info`](/api-reference/endpoint/get-network-info)). The API checks this allowance at prepare time and fails immediately with `Insufficient payment token allowance. Prepare and confirm the approval before investing.` if it is missing.
+- **Protocol V1**: approve this offering's `escrowAddress` (from [`GET /get-tokenizer-info`](/api-reference/endpoint/get-tokenizer-info)). Allowances are per spender, so an allowance granted for another V1 offering does not count.
 
 <Warning>
-  The whitelist and the allowance are enforced by the contract, not by an API precondition check, so
-  a missing one comes back as a revert rather than a readable message. See
-  [Troubleshooting](/api-reference/guides/troubleshooting).
+  On V1, the whitelist and allowance are enforced only during on-chain simulation/execution (returning a revert rather than a readable message). On V2, the API verifies payment-token allowance at prepare time and simulates the transaction with decoded revert reasons. See [Troubleshooting](/api-reference/guides/troubleshooting).
 </Warning>
 
 Track progress with [`GET /get-investments-by-sto-id`](/api-reference/endpoint/get-investments-by-sto) and [`GET /get-sto-balance`](/api-reference/endpoint/get-sto-balance).
@@ -312,7 +317,8 @@ Only the tokenizer can do this. Read the result with [`GET /get-dividend-distrib
 | Response | What it means |
 | --- | --- |
 | `401` / `400 API key is missing` | No `x-api-key`, or this endpoint needs one and did not get it |
-| `Unauthorized token symbol` | Your key did not tokenize that symbol |
+| `403 API key does not own token symbol "<SYMBOL>" (or it does not exist).` | Your API key's company does not own that token symbol (or the token has not confirmed yet) |
+| `Unauthorized token symbol` | Legacy scoping rejection when the key does not have access to that symbol |
 | `Out of credits for <method>` | Your plan's balance for that specific method is exhausted |
 | `429` + `Retry-After: 60` | Rate limited on `prepare-transactions` |
 | Prepare rejects your `signerAddress` | It is not a valid EVM address, or not the wallet associated with that asset. An API key does not require a separately whitelisted signer address |

@@ -4,7 +4,7 @@ description: 'The full Dapp API lifecycle with the SDK, from creating a token to
 icon: 'route'
 ---
 
-The Dapp API is where the SDK earns its place: it is the typed client for the full Dapp surface, while the [CLI](/cli/introduction) provides raw transaction-method and JSON endpoint commands. Everything below targets **sandbox** on Sepolia (`11155111`), so nothing here moves real value.
+The Dapp API is where the SDK earns its place: it is the typed client for the full Dapp surface, while the [CLI](/cli/introduction) provides raw transaction-method and JSON endpoint commands. Everything below targets **sandbox** on Sepolia (`11155111`), which runs **Protocol V2**, so nothing here moves real value.
 
 ## Before you start
 
@@ -12,16 +12,16 @@ The Dapp API is where the SDK earns its place: it is the typed client for the fu
   <Step title="Get an API key">
     [Request one](/get-started/request-api-key). Every call below needs it.
   </Step>
-  <Step title="Get your signer whitelisted">
-    Brickken must whitelist the wallet you pass as `signerAddress` before any prepare accepts it. Ask for it in the same request as the key.
+  <Step title="Use your tokenizer wallet">
+    An API key does **not** require a separately whitelisted factory signer. For `newSto`, `whitelist`, `dividendDistribution`, and `closeOffer`, the API derives `tokenizerEmail` and `signerAddress` from your API key and enforces token ownership.
   </Step>
-  <Step title="Fund that wallet with native gas">
-    Dapp writes default to `client-signed`: you sign, Brickken broadcasts, and your wallet pays the gas — Sepolia ETH here.
+  <Step title="Fund that wallet with native gas (and V2 fee token)">
+    Dapp writes default to `client-signed`: you sign, Brickken broadcasts, and your wallet pays the gas — Sepolia ETH here. On Protocol V2, `newTokenization` also charges a creation fee (`info.feeToken` / `info.feeAmount`) paid to `info.factoryAddress`.
   </Step>
 </Steps>
 
 <Note>
-The wallet that performs the first `newTokenization` becomes the **tokenizer** for that token. Only the tokenizer can mint it, whitelist its investors, or distribute its dividends. Your API key is also scoped to the symbols it tokenized — anything else raises `UnauthorizedTokenSymbolError`.
+The wallet that performs `newTokenization` becomes the **tokenizer** for that token. Only an authorized role can mint it, whitelist its investors, or distribute its dividends. Your API key is scoped to the tokens owned by your company — calling an issuer method on another symbol raises an authorization error (`403`).
 </Note>
 
 ## Set up the client once
@@ -51,7 +51,11 @@ Drop `execute: true` from any step to prepare only and inspect `result.transacti
 
 ## 1. Create the tokenized asset
 
+On Protocol V2 networks (such as Sepolia in Sandbox), `newTokenization` charges a creation fee (`info.feeAmount` of `info.feeToken`) paid to `info.factoryAddress`. Check `bkn.network.info({ chainId })` first, approve the fee token to `factoryAddress` if needed, and then prepare and execute:
+
 ```ts
+const network = await bkn.network.info({ chainId })
+
 const token = await bkn.tokenization.create(
   {
     chainId,
@@ -68,12 +72,12 @@ const token = await bkn.tokenization.create(
 token.sent?.transactionHashes
 ```
 
-The field is `name`, not `tokenName`. `tokenType` accepts `EQUITY`, `DEBT`, `BILL_FACTORING`, `ICO`, `STABLECOIN`, `REVENUE_SHARE`, `RWA_TOKEN`, or `PROFIT_SHARING`, and defaults to `EQUITY`. `supplyCap` defaults to `0`, which means uncapped — set it deliberately.
+The field is `name` (`tokenName` is a backwards-compatible alias). Protocol V2 accepts 11 business `tokenType` values: `EQUITY`, `EQUITY_ERIR`, `STO_ERIR`, `FUND`, `REVENUE_SHARE`, `RWA_TOKEN`, `PROFIT_SHARING` (`STO7943`), `DEBT`, `BILL_FACTORING` (`DTO7943`), `ICO` (`ERC7943`), and `STABLECOIN` (`ERC20`), defaulting to `EQUITY`. `DEBT` and `BILL_FACTORING` require a positive `supplyCap` and an explicit `debtInterestRate` (`0..100` percent, up to 2 decimal places; `0` is valid). Protocol V2 rejects `preMints` and `initialHolders`.
 
-Confirm it exists:
+Wait for confirmation, then verify the asset (pass both `tokenSymbol` and `chainId`):
 
 ```ts
-await bkn.tokenization.info({ tokenSymbol: 'EXMPL' })
+await bkn.tokenization.info({ tokenSymbol: 'EXMPL', chainId })
 ```
 
 ## 2. Whitelist your investors
@@ -130,80 +134,98 @@ await bkn.tokenization.mint(
 
 ## 4. Launch the offering
 
+On **Protocol V2**, upload both the Subscription Agreement (`subscriptionAgreement`) and the By-laws (`legalDocs`) via `bkn.tokenization.patchDocs` before preparing an offering:
+
 ```ts
-await bkn.sto.create(
-  {
-    chainId,
-    tokenizerEmail: 'issuer@example.com',
-    tokenSymbol: 'EXMPL',
-    tokenAmount: '1000',
-    offeringName: 'Series A',
-    startDate: '2026-09-01T00:00:00.000Z',
-    endDate: '2026-12-31T23:59:59.000Z',
-    acceptedCoin: 'USDT',
-    minRaiseUSD: '10000',
-    maxRaiseUSD: '100000',
-    minInvestment: '100',
-    maxInvestment: '10000',
-  },
-  write,
-)
+const docs = new FormData()
+docs.append('tokenSymbol', 'EXMPL')
+docs.append('subscriptionAgreement', subscriptionAgreementPdfBlob, 'subscription-agreement.pdf')
+docs.append('legalDocs', bylawsPdfBlob, 'bylaws.pdf')
+await bkn.tokenization.patchDocs(docs)
 ```
 
-Every one of those fields is required — the type will tell you if one is missing. Dates are ISO 8601, and `acceptedCoin` is a payment token symbol: `USDT`, `USDC`, or `BKN`.
+Then prepare and execute `sto.create` with future UTC timestamps (at least 5–10 minutes ahead of send time, max 1 year duration):
 
-Once it is live, list your offerings and keep the `uuid`:
+```ts
+const stoInput = {
+  chainId,
+  tokenizerEmail: 'issuer@example.com',
+  tokenSymbol: 'EXMPL',
+  tokenAmount: '1000',
+  offeringName: 'Series A',
+  startDate: '2027-01-15T12:00:00.000Z',
+  endDate: '2027-06-15T12:00:00.000Z',
+  acceptedCoin: 'USDT',
+  minRaiseUSD: '10000',
+  maxRaiseUSD: '100000',
+  minInvestment: '100',
+  maxInvestment: '10000',
+}
+
+await bkn.sto.create(stoInput, write)
+```
+
+<Note>
+  **Protocol V2 staged `newSto` flow:** Creating a V2 offering progresses through `stage: "tokenSetup"` (sign & send, then repeat `sto.create` with the same body) → `escrowSetup` (HTTP `202` with `nextAction: "wait-and-retry"` — wait briefly and retry `sto.create`) → `stage: "issuance"` (sign & send to create the offering). See [Protocol V2 `newSto`](/api-reference/guides/protocol-v2#newsto).
+</Note>
+
+Every one of those fields is required — the type will tell you if one is missing. Dates are ISO 8601 UTC (`Z`), and `acceptedCoin` is a payment token symbol: `USDT`, `USDC`, or `BKN`.
+
+Once the issuance is confirmed, list your offerings and keep the `uuid` (a future offering shows status `SCHEDULED` until `startDate` passes):
 
 ```ts
 const offerings = await bkn.sto.list({ tokenSymbol: 'EXMPL' })
 ```
 
-## 5. Take an investment
+## 5. Approve and take an investment
 
-The **investor** signs this one, not the tokenizer — so build a second client with the investor's signer, or pass their address as `signerAddress`.
+The **investor** signs both the approval and the investment, not the tokenizer — so build a second client with the investor's signer (`investorClient`). `sto.invest` prepares the investment transaction **only** — it does **not** return an ERC-20 `approve`.
+
+First, approve the payment token to the right escrow spender (`network.universalEscrowAddress` on Protocol V2, or `tokenizer.escrowAddress` on Protocol V1) and wait for confirmation:
 
 ```ts
-const investment = await bkn.sto.invest(
+const investorAddress = '0x1111111111111111111111111111111111111111'
+const tokenizerInfo = await bkn.tokenization.tokenizer({ tokenSymbol: 'EXMPL' })
+const escrowSpender = network.universalEscrowAddress ?? tokenizerInfo.escrowAddress
+
+await investorClient.tokenization.approve(
+  {
+    chainId,
+    tokenSymbol: 'USDT',
+    spenderAddress: escrowSpender,
+    amount: '1000',
+    tokenizerAddress: tokenizerInfo.companyWalletAddress,
+  },
+  { execute: true, signerAddress: investorAddress },
+)
+```
+
+Once the approval confirms on chain, submit the investment:
+
+```ts
+const investment = await investorClient.sto.invest(
   {
     chainId,
     tokenSymbol: 'EXMPL',
     investorEmail: 'investor@example.com',
-    investorAddress: '0x1111111111111111111111111111111111111111',
+    investorAddress,
     investmentAmount: '1000',
     paymentTokenSymbol: 'USDT',
   },
-  { execute: true, signerAddress: '0x1111111111111111111111111111111111111111' },
+  { execute: true, signerAddress: investorAddress },
 )
-
-investment.transactions.length    // may be 2: an ERC-20 approve, then the investment
 ```
 
-The investor needs the payment token in their wallet, and prepare may return **two** transactions — an ERC-20 `approve` followed by the investment. The SDK signs and sends both, in order.
-
-Track progress:
+On Protocol V2, the API verifies the investor's `universalEscrowAddress` allowance at prepare time and rejects missing allowances immediately. Track progress:
 
 ```ts
 await bkn.sto.investments({ tokenSymbol: 'EXMPL', id: offeringUuid })
 await bkn.sto.balance({ tokenSymbol: 'EXMPL', id: offeringUuid })
 ```
 
-## 6. Let investors claim their tokens
+## 6. Close the offering
 
-The investor signs this too.
-
-```ts
-await bkn.sto.claim(
-  {
-    chainId,
-    tokenSymbol: 'EXMPL',
-    investorEmail: 'investor@example.com',
-    investorAddress: '0x1111111111111111111111111111111111111111',
-  },
-  { execute: true, signerAddress: '0x1111111111111111111111111111111111111111' },
-)
-```
-
-## 7. Close the offering
+Wait until `endDate` has passed — there is no early close. Finalizing the offering withdraws raised funds to the issuer (on success) or enters rollback (if below `minRaiseUSD`), which unlocks claiming:
 
 ```ts
 await bkn.sto.close(
@@ -212,11 +234,40 @@ await bkn.sto.close(
 )
 ```
 
-## 8. Distribute dividends
+## 7. Let investors claim their tokens
 
-Only the tokenizer can do this.
+Run this **after** `sto.close` has confirmed on chain (on Protocol V2, calling `sto.claim` while `closeOffer` is still settling returns HTTP `202` with `nextAction: "wait-and-retry"`). The investor signs this one:
 
 ```ts
+await investorClient.sto.claim(
+  {
+    chainId,
+    tokenSymbol: 'EXMPL',
+    investorEmail: 'investor@example.com',
+    investorAddress,
+  },
+  { execute: true, signerAddress: investorAddress },
+)
+```
+
+## 8. Approve and distribute dividends
+
+On Protocol V2, `distributeDividend` supports `STO7943` assets (`EQUITY`, `FUND`, `REVENUE_SHARE`, etc.) and requires approving the payment token to `network.paymentHandlerAddress` (on V1, approve `tokenizerInfo.tokenAddress`) before calling `distributeDividend`:
+
+```ts
+const dividendSpender = network.paymentHandlerAddress ?? tokenizerInfo.tokenAddress
+
+await bkn.tokenization.approve(
+  {
+    chainId,
+    tokenSymbol: 'USDT',
+    spenderAddress: dividendSpender,
+    amount: '1000',
+    tokenizerAddress: tokenizerInfo.companyWalletAddress,
+  },
+  write,
+)
+
 await bkn.tokenization.distributeDividend(
   { chainId, tokenSymbol: 'EXMPL', amount: '1000' },
   write,

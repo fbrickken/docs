@@ -17,17 +17,18 @@ Call a Dapp API `GET` endpoint. The path must be relative to the configured Bric
 brickken dapp get \
   --path /get-token-info \
   --query tokenSymbol=EXMPL \
+  --query chainId=11155111 \
   --json
 ```
 
-For several query parameters, repeat `--query`:
+Omit both `tokenSymbol` and `chainId` to list all tokens owned by your API key. For other multi-parameter queries, repeat `--query`:
 
 ```bash
 brickken dapp get \
-  --path /get-stos \
+  --path /get-allowance \
   --query tokenSymbol=EXMPL \
-  --query page=1 \
-  --query limit=20 \
+  --query ownerAddress=0x742d35Cc6634C0532925a3b844Bc454e4438f44e \
+  --query spenderAddress=0x3a37568F3c55A7c1e869B282170E591658F8BDfa \
   --json
 ```
 
@@ -35,9 +36,7 @@ You can also load query parameters from a JSON or YAML file:
 
 ```json
 {
-  "tokenSymbol": "EXMPL",
-  "page": 1,
-  "limit": 20
+  "tokenSymbol": "EXMPL"
 }
 ```
 
@@ -72,4 +71,4 @@ brickken tx prepare \
   --json
 ```
 
-The transaction payload must include a whitelisted `signerAddress` and the API key must have sufficient credits. See the [raw transaction reference](/cli/commands/tx) for the method list and client-controlled signing flow.
+The API key must have sufficient credits and own the target token symbol for token-scoped methods. See the [raw transaction reference](/cli/commands/tx) and [Protocol V2 guide](/api-reference/guides/protocol-v2) for the method list and client-controlled signing flow.

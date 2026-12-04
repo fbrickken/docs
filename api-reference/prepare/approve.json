@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Brickken API V2 - prepare approve",
-    "description": "Method-scoped view of `POST /prepare-transactions` for `method=approve`. For a payment-token approval used by `dividendDistribution`, retrieve the asset with `GET /get-tokenizer-info` and use its `tokenAddress` as `spenderAddress`; do not use `escrowAddress`. The full endpoint, with every supported method and the common request body parameters, is documented in `api-reference/openapi.json`.",
+    "description": "Method-scoped view of `POST /prepare-transactions` for `method=approve`. Spender depends on operation and protocol version: on Protocol V2, use `factoryAddress` for `newTokenization` fees, `universalEscrowAddress` for `newInvest`, and `paymentHandlerAddress` for `dividendDistribution` (all from `GET /get-network-info`). On Protocol V1, use `escrowAddress` for `newInvest` and `tokenAddress` for `dividendDistribution` (from `GET /get-tokenizer-info`). The full endpoint is documented in `api-reference/openapi.json`.",
     "version": "2.0.0"
   },
   "servers": [
@@ -29,7 +29,7 @@
       "post": {
         "operationId": "prepare_approve",
         "summary": "Prepare a token approval",
-        "description": "Prepares the unsigned transaction that approves a spender to move tokens on behalf of the owner. For `dividendDistribution`, the spender must be the STO contract returned as `tokenAddress` by `GET /get-tokenizer-info`, not the returned `escrowAddress`.",
+        "description": "Prepares the unsigned transaction that approves a spender to move tokens on behalf of the owner. On Protocol V2, use `factoryAddress` for `newTokenization` fees, `universalEscrowAddress` for `newInvest`, and `paymentHandlerAddress` for `dividendDistribution` (from `GET /get-network-info`). On Protocol V1, use `escrowAddress` for `newInvest` and `tokenAddress` for `dividendDistribution` (from `GET /get-tokenizer-info`).",
         "security": [
           {
             "apiKeyAuth": []
@@ -76,7 +76,7 @@
                   },
                   "spenderAddress": {
                     "type": "string",
-                    "description": "Required. Address allowed to spend the approved amount. Allowances are per spender, so each offering's escrow must be approved separately. For an investment, use that offering's `escrowAddress`. For a payment-token approval before `dividendDistribution`, use the STO `tokenAddress` returned by `GET /get-tokenizer-info`; never use `escrowAddress` for that allowance. A malformed value is rejected with a validation error naming this field; whitespace and a bad EIP-55 checksum are the usual causes.",
+                    "description": "Required. Address allowed to spend the approved amount. Allowances are per spender. On Protocol V2, use `factoryAddress` for `newTokenization` fees, `universalEscrowAddress` for `newInvest`, and `paymentHandlerAddress` for `dividendDistribution` (from `GET /get-network-info`). On Protocol V1, use that offering's `escrowAddress` for `newInvest` and the STO `tokenAddress` for `dividendDistribution` (from `GET /get-tokenizer-info`). A malformed value is rejected with a validation error naming this field; whitespace and a bad EIP-55 checksum are the usual causes.",
                     "example": "0x2222222222222222222222222222222222222222",
                     "pattern": "^0x[a-fA-F0-9]{40}$"
                   },
@@ -215,9 +215,23 @@
                       }
                     },
                     "txId": {
-                      "type": "string",
-                      "description": "Unique identifier for this transaction batch (required for /send-transactions). This is NOT a blockchain transaction hash.",
-                      "example": "0x46adea7bdf49c576a760102e0d6bc9ecd650b3998588cd3d7f576a7973426aad"
+                      "description": "Unique identifier for this transaction batch (required for /send-transactions). Returns an array of IDs when a reset-to-zero transaction precedes the new approval. This is NOT a blockchain transaction hash.",
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "example": "0x46adea7bdf49c576a760102e0d6bc9ecd650b3998588cd3d7f576a7973426aad"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "example": [
+                            "0x46adea7bdf49c576a760102e0d6bc9ecd650b3998588cd3d7f576a7973426aad",
+                            "0x81bc9a12ef49c576a760102e0d6bc9ecd650b3998588cd3d7f576a7973426ffe"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "required": [

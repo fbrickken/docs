@@ -31,7 +31,13 @@ export type RunDependencies = {
 
 type PreparedResponse = {
   txId: string;
-  transactions: TransactionRequest[];
+  transactions: TransactionRequest | TransactionRequest[];
+  info?: {
+    factoryAddress?: string;
+    feeToken?: string;
+    feeAmount?: string;
+    [key: string]: unknown;
+  };
 };
 
 type TransactionStatus = {
@@ -186,12 +192,18 @@ export async function run(config: ApiConfig, dependencies: RunDependencies = {})
     { method: 'POST', body: JSON.stringify(prepareBody) },
     fetchImpl,
   );
-  if (!prepared.txId || !Array.isArray(prepared.transactions) || prepared.transactions.length === 0) {
+  // Protocol V2 newTokenization returns `transactions` as a single object; V1 returns an array.
+  const unsignedTransactions = Array.isArray(prepared.transactions)
+    ? prepared.transactions
+    : prepared.transactions
+      ? [prepared.transactions]
+      : [];
+  if (!prepared.txId || unsignedTransactions.length === 0) {
     throw new Error('Prepare returned no txId or unsigned transactions');
   }
 
   const signedTransactions = await Promise.all(
-    prepared.transactions.map(transaction => wallet.signTransaction(transaction)),
+    unsignedTransactions.map(transaction => wallet.signTransaction(transaction)),
   );
   const sent = await requestJson<JsonRecord>(
     config,

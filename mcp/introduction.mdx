@@ -100,11 +100,11 @@ Brickken never receives a private key. The MCP server never signs: every write t
 
 Every write tool follows the same flow:
 
-1. **Prepare.** The tool returns unsigned transactions and a `txId`.
+1. **Prepare.** The tool returns unsigned transactions (a single object for V2 `newTokenization`, an array for other methods, or an empty/staged `wait-and-retry` response during V2 `newSto` setup) and a `txId`.
 2. **Sign in your wallet.** Sign each prepared transaction with the wallet named in `signerAddress`. When the response includes a `signUrl`, open it to sign in your wallet.
-3. **Send.** Call `send_transactions` with the `txId` and the signed transaction(s). Brickken broadcasts them.
+3. **Send or reconcile.** Call `send_transactions` with the `txId` and either `signedTransactions` (Brickken broadcasts) or `txHash` (when your wallet already broadcast the transaction).
 
-The signer wallet must be whitelisted by Brickken before a write is accepted, and your key can only act on token symbols it tokenized. See [Authentication](/get-started/authentication).
+Your API key can only act on tokens owned by your company account. For `newSto`, `whitelist`, `dividendDistribution`, and `closeOffer`, the API derives `tokenizerEmail` and `signerAddress` from your API key. See [Authentication](/get-started/authentication) and [Protocol V2](/api-reference/guides/protocol-v2).
 
 <Tip>
 For automatic signing or x402 pay-per-call without an API key, keep your private key in your **local** environment (`BRICKKEN_PRIVATE_KEY`) and use the [CLI](/cli/introduction) or the [SDK](/sdk/introduction). Both sign on your machine; the key never leaves it.
@@ -121,12 +121,12 @@ Each API key has 10 dedicated lifetime faucet claims, separate from `mintToken`.
 | Tool | Purpose |
 | --- | --- |
 | `prepare_transactions` | Prepare unsigned transactions for a backend `method`. |
-| `send_transactions` | Submit signed transactions to Brickken. |
-| `get_transaction_status` | Poll a transaction hash. |
+| `send_transactions` | Submit `signedTransactions` for Brickken broadcast, or `txHash` to reconcile a client-broadcast transaction. |
+| `get_transaction_status` | Poll a transaction by on-chain `hash` or prepared `txId`. |
 
 ## Dapp API Tools
 
-These tools map to API-key authenticated dapp flows and are **the legacy Dapp API, reachable from an AI agent with nothing but an API key**. Write tools return prepared, unsigned transactions; sign them in your wallet and submit them with `send_transactions`.
+These tools map to the API-key-authenticated Dapp API (Protocol V2 for new tokens, V1 for existing V1 tokens), reachable from an AI agent with nothing but an API key. Write tools return prepared, unsigned transactions; sign them in your wallet and submit them with `send_transactions`.
 
 | Area | Tools |
 | --- | --- |
@@ -134,12 +134,16 @@ These tools map to API-key authenticated dapp flows and are **the legacy Dapp AP
 | BKN faucet | `request_bkn_faucet` |
 | Tokenization | `create_tokenization` |
 | STOs | `create_sto`, `invest_in_sto`, `claim_sto`, `close_sto` |
-| Security-token operations | `mint_tokens`, `whitelist_investor`, `burn_tokens`, `transfer_tokens`, `approve_tokens`, `distribute_dividend` |
+| Security-token operations | `mint_tokens`, `whitelist_investor`, `burn_tokens` (V1 only; V2 returns **403** `BURNER_ROLE`), `transfer_tokens`, `approve_tokens`, `distribute_dividend` (`STO7943` only on V2) |
 | Reads | `get_network_info`, `get_token_info`, `get_tokenizer_info`, `get_stos`, `get_sto_by_id`, `get_investments_by_sto_id`, `get_investor_info`, `get_allowance`, `get_whitelist_status`, `get_balance_whitelist`, `get_sto_balance`, `get_dividend_info` |
 
 <Warning>
-`create_kyc_link` can create an investor account and send an invitation email. Treat its returned Sumsub URL as sensitive.
+`create_kyc_link` can create an investor account and return a `temporaryPassword` (Brickken does not send an invitation email; `invitationSent` is `false`). In Sandbox with `needKyc: true`, KYC is approved directly and `url` is `null`; in Production, treat the returned Sumsub `url` and `temporaryPassword` as sensitive.
 </Warning>
+
+<Note>
+See [Protocol V2](/api-reference/guides/protocol-v2) for V2 tokenization creation fees (`feeToken` -> `factoryAddress`), `DEBT`/`BILL_FACTORING` `debtInterestRate`, `PATCH /patch-token-docs` legal-document prerequisites before `create_sto`, staged `wait-and-retry` offering setup, and V2 spender addresses from `get_network_info`.
+</Note>
 
 ## Agent Tools
 
@@ -159,7 +163,11 @@ Agent detail and transaction reads accept `agentUuid`, or `agentId` together wit
 
 ## Networks
 
-Use `chainId: "8453"` for Base mainnet and `chainId: "84532"` for Base Sepolia tests (decimal or hex accepted).
+Pass `chainId` in decimal or hex (normalized to canonical decimal automatically):
+
+- **Dapp API (Sandbox & Production)**: Ethereum (`1`), BNB Smart Chain (`56`), Polygon (`137`), Base (`8453`), Ethereum Sepolia (`11155111` — Protocol V2 Sandbox), Polygon Amoy (`80002`). Check `get_network_info` for `universalEscrowAddress` and `paymentHandlerAddress` to see where Protocol V2 is active.
+- **Agentic API (ERC-8004 & Agent Tokens)**: Base mainnet (`8453`) and Base Sepolia (`84532`).
+- **RAMS Mandates (ERC-8226)**: Ethereum Sepolia (`11155111`) and Base Sepolia (`84532`).
 
 ## Execution mode
 

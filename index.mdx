@@ -39,7 +39,7 @@ Brickken turns real-world assets into compliant on-chain tokens, and gives AI ag
 | **Who it's for** | Issuers, platforms, and their backends | Autonomous agents and the people who run them |
 | **Start here** | [Dapp API](/api-reference/introduction) | [Agentic API](/api-reference/endpoint/agentic-methods-x402) |
 
-Every write on both APIs follows the same three steps: **prepare** an unsigned transaction, **sign** it, **send** it. Dapp API prepares consume API-key credits; Agentic API prepares are free only in relayed mode and are priced as the first half of client-controlled operations.
+Every write on both APIs follows the same three steps: **prepare** an unsigned transaction, **sign** it, **send** it (`client-signed` default, or `client-broadcast` if you broadcast yourself). Relayed execution (`brickken-relayed`) is available exclusively through the [Base MCP](/mcp/base-mcp) x402 path.
 
 ## Clients
 
@@ -51,7 +51,7 @@ Every write on both APIs follows the same three steps: **prepare** an unsigned t
     `brickken-sdk` on npm. Typed TypeScript client for all three APIs.
   </Card>
   <Card title="MCP server" icon="plug" href="/mcp/introduction">
-    Hosted, 62 tools. Drives the full Dapp API from an AI agent with just an API key.
+    Hosted, 63 tools. Drives the full Dapp API from an AI agent with just an API key.
   </Card>
   <Card title="CLI" icon="terminal" href="/cli/introduction">
     `brickken-cli` on npm, for Dapp API, KYC, faucet, agentic, and RAMS workflows.

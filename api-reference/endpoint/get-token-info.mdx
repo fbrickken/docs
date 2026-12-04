@@ -14,11 +14,12 @@ It also does not return wallet balances — use
 
 ## Query Parameters
 
-- `tokenSymbol` (optional): Token symbol. Omit it to list what the API key can see.
+- `tokenSymbol` (optional): Token symbol. Omit both `tokenSymbol` and `chainId` to list all tokens available to the API key.
+- `chainId` (conditional): Required whenever `tokenSymbol` is provided (decimal or hex, e.g. `11155111` or `aa36a7`). Passing `tokenSymbol` without `chainId` returns **400** `chainId is required when tokenSymbol is provided`.
 
 ## Mode 1 — list what the API key can see
 
-Omit `tokenSymbol`. Useful right after a tokenization, to confirm the new symbol is registered.
+Omit both `tokenSymbol` and `chainId`. Useful right after a tokenization, to confirm the new symbol is registered.
 
 ```bash
 curl --request GET \
@@ -39,11 +40,11 @@ curl --request GET \
 
 ## Mode 2 — read one asset record
 
-Send `tokenSymbol`. Your key must be the tokenizer of that token, or the call returns `Unauthorized token symbol`.
+Send **both** `tokenSymbol` and `chainId`. Your key must own that token, or the call returns **403** / `Unauthorized token symbol`.
 
 ```bash
 curl --request GET \
-  --url 'https://api.sandbox.brickken.com/get-token-info?tokenSymbol=EXMPL' \
+  --url 'https://api.sandbox.brickken.com/get-token-info?tokenSymbol=EXMPL&chainId=aa36a7' \
   --header 'x-api-key: YOUR_API_KEY'
 ```
 
@@ -53,14 +54,14 @@ curl --request GET \
   "name": "Example Corp",
   "tokenName": "Example Token",
   "tokenSymbol": "EXMPL",
-  "tokenType": "equity",
+  "tokenType": "EQUITY",
   "tokenizerEmail": "tokenizer@example.com",
   "companyWalletAddress": "0x1111111111111111111111111111111111111111",
   "tokenLogotype": "https://cdn.example.com/logo.png",
   "subscriptionAgreement": "ipfs://...",
   "legalDocs": "ipfs://...",
   "allowedTokenDecimals": 18,
-  "initialTokenSupply": "1000000",
+  "initialTokenSupply": "0",
   "maxTokenSupply": "10000000",
   "paymentToken": {
     "symbol": "USDC",
@@ -75,12 +76,15 @@ curl --request GET \
 }
 ```
 
+`maxTokenSupply` is a decimal value serialized as a string.
+
 ## Where to find each address
 
 | You need | Endpoint | Field |
 | --- | --- | --- |
 | Token contract address | [`GET /get-tokenizer-info`](/api-reference/endpoint/get-tokenizer-info) | `tokenAddress` |
 | Payment token address | [`GET /get-tokenizer-info`](/api-reference/endpoint/get-tokenizer-info) | `paymentTokenAddress` |
-| Escrow address | [`GET /get-tokenizer-info`](/api-reference/endpoint/get-tokenizer-info) | `escrowAddress` |
+| V2 Universal Escrow & Payment Handler | [`GET /get-network-info`](/api-reference/endpoint/get-network-info) | `universalEscrowAddress`, `paymentHandlerAddress` |
+| V1 Escrow address | [`GET /get-tokenizer-info`](/api-reference/endpoint/get-tokenizer-info) | `escrowAddress` |
 | Factory and BKN addresses | [`GET /get-network-info`](/api-reference/endpoint/get-network-info) | `factoryAddress`, `BKNAddress` |
 | Holder balance | [`GET /get-balance-whitelist`](/api-reference/endpoint/get-balance-whitelist) | `tokenBalance` |

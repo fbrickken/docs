@@ -55,7 +55,11 @@ await window.ethereum.request({
   params: [{ chainId: '0xaa36a7' }], // Ethereum Sepolia
 });
 
-const [raw] = response.transactions;
+// Protocol V2 newTokenization returns `transactions` as a single object; other methods return an array.
+const txs = Array.isArray(response.transactions)
+  ? response.transactions
+  : [response.transactions];
+const [raw] = txs;
 
 const hex = (value) => '0x' + BigInt(value).toString(16);
 
@@ -100,7 +104,7 @@ curl --request POST \
 
 Prepare with `"executionMode": "client-broadcast"` when you intend to broadcast from the wallet, so
 the prepared transaction is recorded for that mode. See
-[Send Transactions](/api-reference/endpoint/send) for all three execution modes.
+[Send Transactions](/api-reference/endpoint/send) for `client-signed` and `client-broadcast` execution modes.
 
 ## MetaMask error 4100
 

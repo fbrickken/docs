@@ -74,6 +74,47 @@ test('creates a token and verifies it after pending becomes success', async () =
   assert.ok(calls.some(call => call.includes('/get-token-info')));
 });
 
+test('supports Protocol V2 single-object transactions response', async () => {
+  let sendBody: Record<string, unknown> | undefined;
+  const fetchImpl: FetchLike = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith('/prepare-transactions')) {
+      return response({
+        txId: 'prepared-v2',
+        transactions: {
+          from: WALLET.address,
+          to: `0x${'33'.repeat(20)}`,
+          nonce: 0,
+          chainId: Number(CHAIN_ID),
+          gasLimit: '21000',
+          maxFeePerGas: '1000000000',
+          maxPriorityFeePerGas: '100000000',
+          value: '0x0',
+          data: '0x',
+          type: 2,
+        },
+        info: {
+          factoryAddress: `0x${'33'.repeat(20)}`,
+          feeToken: `0x${'44'.repeat(20)}`,
+          feeAmount: '1000000000000000000',
+        },
+      });
+    }
+    if (url.endsWith('/send-transactions')) {
+      sendBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return response({ txHash: TX_HASH });
+    }
+    if (url.includes('/get-transaction-status')) return response({ status: 'success' });
+    if (url.endsWith('/get-token-info')) return response({ tokenSymbols: ['HW99'] });
+    throw new Error(`Unexpected request: ${url}`);
+  };
+
+  const result = await run(config(), { fetchImpl, sleep: async () => undefined, pollIntervalMs: 0 });
+  assert.equal(result.status, 'success');
+  assert.equal(sendBody?.txId, 'prepared-v2');
+  assert.equal((sendBody?.signedTransactions as string[]).length, 1);
+});
+
 test('fails when the transaction is rejected', async () => {
   const fetchImpl: FetchLike = async () => response({ status: 'rejected', error: 'reverted' });
   await assert.rejects(

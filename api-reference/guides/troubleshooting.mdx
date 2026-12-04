@@ -22,10 +22,11 @@ rejected you narrows the cause immediately.
     with a business message, such as `Insufficient allowance to distribute dividends`. Still no
     transaction was broadcast.
   </Step>
-  <Step title="On-chain gas estimation">
-    The API simulates the transaction against live chain state. If the contract would revert, the
-    simulation reverts and the raw revert data is returned to you. **The transaction never left
-    Brickken** — this is a simulated revert, not a failed broadcast.
+  <Step title="On-chain simulation and gas estimation">
+    The API simulates the transaction against live chain state. On Protocol V2, the API decodes
+    contract errors into readable reasons (for example, `v2Tokenization simulation failed: <reason>`).
+    On Protocol V1, raw revert data is returned to you. **The transaction never left Brickken** —
+    this is a simulated revert, not a failed broadcast.
   </Step>
 </Steps>
 
@@ -93,17 +94,23 @@ swallowed by a proxy wrapper. Retry once, and if it persists send the exact requ
 | --- | --- | --- |
 | `newSto` returns a message about `txId` and transaction values not matching | A validation error was masked by a response-shape check — usually a field name `newSto` does not accept | Use `tokenAmount` (not `totalTokensOffered`), `acceptedCoin` (not `paymentTokenSymbol`), and drop `tokenPrice`. See [`newSto`](/api-reference/endpoint/prepare-newSto). |
 | V2 `newSto` returns `This token already has an active or scheduled offering` | The token already has an offering in its active slot | Wait for that offering to end and close it, or use a different token. |
-| V2 `newSto` returns `Publish the Subscription Agreement and By-laws before creating an offering` | One or both required documents are missing | Upload both documents using [Update Token Documentation](/api-reference/endpoint/update-docs), then prepare again. |
+| V2 `newSto` returns `Publish the Subscription Agreement and By-laws before creating an offering` | One or both required documents are missing | Upload both `subscriptionAgreement` and `legalDocs` (By-laws) using [Update Token Documentation](/api-reference/endpoint/update-docs), then prepare again. |
+| V2 `newSto` returns `202` with `nextAction: "wait-and-retry"` | Brickken is completing `escrowSetup` or prerequisite setup | Do not sign (`transactions` is `null`). Wait briefly and repeat `newSto` with the same body. |
+| V2 `newSto` returns `409` on fee configuration | Protocol V2 escrow fee configuration failed on chain | Contact [tech@brickken.com](mailto:tech@brickken.com) with the token symbol and chain ID. |
 | `newInvest` reverts with `IssuanceNotStarted` | The offering has not opened yet | Send `startDate` as explicit UTC with a `Z` suffix. A timestamp with no offset is read as UTC, so a local-time value opens the offering later than you intended. |
 | `closeOffer` reverts with `IssuanceNotEnded` | The offering's `endDate` has not passed | Wait for the window to close. There is **no** minimum offering duration, so a short test offering is a valid way to exercise the flow. |
+| V2 `closeOffer` returns `409 Cannot finalize issuance: IssuanceNotActive` | The offering is already closed or finalized | Do not prepare another `closeOffer`; track the existing transaction hash or proceed to `claimTokens`. |
+| V2 `claimTokens` returns `202` with `nextAction: "wait-and-retry"` | The matching `closeOffer` transaction is still settling | Wait briefly and repeat the `claimTokens` call. |
 | `claimTokens` reverts with `IssuanceNotInRollback` | The issuance has not been finalised | Close the offering first. See the [lifecycle](#offering-lifecycle) below. |
 
 ### Payments and allowances
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `newInvest` reverts with panic `0x11` | Zero allowance to this offering's escrow, or not enough payment token in the wallet | Approvals are **spender-specific** — approving one offering's escrow does not approve another's. Approve this escrow, and confirm the wallet balance covers the amount. |
-| `dividendDistribution` rejects the allowance | The payment-token allowance is below the request or was granted to a different spender | Approve the payment token to the PaymentHandler on V2 or the asset contract on V1. See [`dividendDistribution`](/api-reference/endpoint/prepare-dividendDistribution). |
+| V2 `newInvest` returns `Insufficient payment token allowance. Prepare and confirm the approval before investing.` | Preflight check detected missing or insufficient allowance to `universalEscrowAddress` | Read `universalEscrowAddress` from `GET /get-network-info`, approve the payment token to it with [`approve`](/api-reference/endpoint/prepare-approve), wait for confirmation, and retry `newInvest`. |
+| V1 `newInvest` reverts with panic `0x11` | Zero allowance to this offering's `escrowAddress`, or not enough payment token in the wallet | Approvals are **spender-specific** — approving one offering's escrow does not approve another's. Approve this escrow, and confirm the wallet balance covers the amount. |
+| V2 `newTokenization` simulation fails on fee transfer | Missing creation-fee allowance or insufficient `feeToken` balance | Approve `info.feeToken` to `info.factoryAddress` for at least `info.feeAmount` and ensure the signer holds enough `feeToken`. |
+| `dividendDistribution` rejects the allowance | The payment-token allowance is below the request or was granted to a different spender | Approve the payment token to `paymentHandlerAddress` (from `GET /get-network-info`) on V2, or `tokenAddress` on V1. See [`dividendDistribution`](/api-reference/endpoint/prepare-dividendDistribution). |
 | `approve` returns `Missing spender address parameter` | The field was sent as `spender` | The field is `spenderAddress`. |
 | `approve` rejects `spenderAddress` as invalid | A malformed address | Usually a leading or trailing space from a copied value or an environment variable, or a bad EIP-55 checksum. Trim it, or send it all lowercase. |
 | `approve` reverts with empty revert data (`"data": "0x"`) | The token refuses a non-zero to non-zero allowance change | Set the allowance to `0`, wait for that transaction to confirm, then approve the new amount. If the existing allowance is already enough, skip the approval entirely. |
@@ -112,7 +119,11 @@ swallowed by a proxy wrapper. Retry once, and if it persists send the exact requ
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `burnToken` returns `Insufficient token balance` although the investor holds the tokens | `burnToken` burns the **signer's** balance | `investorEmail` is a bookkeeping label; it does not select whose tokens are burned. See [`burnToken`](/api-reference/endpoint/prepare-burnToken). |
+| `403 API key does not own token symbol "<SYMBOL>" (or it does not exist).` | The token belongs to another company, or has not confirmed yet | Confirm the symbol is listed in `GET /get-token-info` for this API key. |
+| V2 `burnToken` returns `403 V2 burnToken requires BURNER_ROLE on the signer wallet` | V2 issuer wallets do not hold `BURNER_ROLE`; API burning on V2 is not available yet | Perform burns in the Brickken dashboard or contact [tech@brickken.com](mailto:tech@brickken.com). V2 `STABLECOIN` returns `400`. |
+| V2 `whitelist` returns `403 Signer <address> does not have WHITELIST_ROLE on token <address>` | The signer wallet lacks `WHITELIST_ROLE` on the V2 ERC-7943 contract | Sign with the issuer wallet holding `WHITELIST_ROLE` for the token. |
+| V2 `mintToken` returns `409 MINT_OPERATION_IN_PROGRESS` | An identical mint batch is already in flight | Poll the existing `txId` via `GET /get-transaction-status` until it confirms instead of re-preparing. |
+| V1 `burnToken` returns `Insufficient token balance` although the investor holds the tokens | `burnToken` burns the **signer's** balance | `investorEmail` is a bookkeeping label; it does not select whose tokens are burned. See [`burnToken`](/api-reference/endpoint/prepare-burnToken). |
 | A later call reports the token or balance does not exist, although a transaction confirmed | An earlier transaction in a multi-transaction response was never broadcast | When `transactions` holds more than one entry, sign and send **all of them, in order**. Skipping the first leaves the rest on an unusable nonce. |
 | `Investor not found`, or `get-balance-whitelist` does not recognise the investor | The investor email is the same as a tokenizer account | An email already registered as a tokenizer cannot also be onboarded as an investor. Give the investor its own email. |
 | `investorEmail cannot be the tokenizer email (index N)` | Same cause, reported at mint time | Use a distinct `investorEmail` for entry `N` of `userToMint`. |
@@ -167,6 +178,7 @@ Before reporting a problem, read the state the contract is reading:
 
 | Question | Call |
 | --- | --- |
+| Is Protocol V2 active on this chain, and what are `universalEscrowAddress` and `paymentHandlerAddress`? | `GET /get-network-info?chainId=…` (requires `x-api-key`) |
 | Is this wallet whitelisted for the token? | `GET /get-whitelist-status?tokenSymbol=…&address=…` |
 | How much has this wallet approved, and to whom? | `GET /get-allowance` |
 | What are the offering's dates, caps, and raised amount? | `GET /get-sto-by-id` |

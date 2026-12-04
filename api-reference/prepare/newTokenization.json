@@ -123,7 +123,7 @@
                   },
                   "signerAddress": {
                     "type": "string",
-                    "description": "Required. Wallet address that signs the deployment transactions. It must be whitelisted by Brickken and becomes the tokenizer of the new token.",
+                    "description": "Required. Wallet address that signs the deployment transaction and becomes the tokenizer of the new token. Must hold native gas and, on Protocol V2, enough `feeToken` approved to `factoryAddress`.",
                     "example": "0x742d35Cc6634C0532925a3b844Bc454e4438f44e"
                   },
                   "tokenizerEmail": {
@@ -136,6 +136,16 @@
                     "type": "string",
                     "description": "Asset name. Use `name`; `tokenName` is a backwards-compatible alias.",
                     "example": "Example Token"
+                  },
+                  "tokenName": {
+                    "type": "string",
+                    "description": "Optional backwards-compatible alias for `name`.",
+                    "example": "Example Token"
+                  },
+                  "decimals": {
+                    "type": "integer",
+                    "description": "Optional. Token decimals for V2 `STABLECOIN` (`ERC20`). All other V2 token types always use 18 decimals.",
+                    "example": 6
                   },
                   "tokenSymbol": {
                     "type": "string",
@@ -152,12 +162,13 @@
                       "BILL_FACTORING",
                       "ICO",
                       "STABLECOIN",
+                      "REVENUE_SHARE",
                       "FUND",
                       "RWA_TOKEN",
                       "PROFIT_SHARING"
                     ],
                     "example": "EQUITY",
-                    "description": "Business token type for V2. Defaults to EQUITY. FUND deploys STO7943 (4). DEBT and BILL_FACTORING deploy DTO7943 (5). V2 rejects REVENUE_SHARE."
+                    "description": "Business token type for V2. Defaults to EQUITY. FUND and REVENUE_SHARE deploy STO7943 (4). DEBT and BILL_FACTORING deploy DTO7943 (5)."
                   },
                   "supplyCap": {
                     "type": "string",
@@ -247,17 +258,7 @@
                   "tokenSymbol": "EXMPL",
                   "tokenType": "EQUITY",
                   "supplyCap": "1000000",
-                  "url": "https://example.com/token-docs",
-                  "preMints": [
-                    {
-                      "amount": "1000"
-                    }
-                  ],
-                  "initialHolders": [
-                    {
-                      "walletAddress": "0x1111111111111111111111111111111111111111"
-                    }
-                  ]
+                  "url": "https://example.com/token-docs"
                 }
               },
               "example": {
@@ -269,17 +270,7 @@
                 "tokenSymbol": "EXMPL",
                 "tokenType": "EQUITY",
                 "supplyCap": "1000000",
-                "url": "https://example.com/token-docs",
-                "preMints": [
-                  {
-                    "amount": "1000"
-                  }
-                ],
-                "initialHolders": [
-                  {
-                    "walletAddress": "0x1111111111111111111111111111111111111111"
-                  }
-                ]
+                "url": "https://example.com/token-docs"
               }
             }
           }

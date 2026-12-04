@@ -1,15 +1,19 @@
 ## Next step
 
-Preparing does not touch the chain. The response gives you `txId` and an array of unsigned `transactions` — you still have to sign and submit them.
+Preparing does not touch the chain. The response gives you `txId` and unsigned `transactions` — either a **single transaction object** (for example, Protocol V2 `newTokenization` and single-step operations) or an **array of transaction objects** (for multi-step flows such as whitelist + mint). Normalize `transactions` to an array (`Array.isArray(transactions) ? transactions : [transactions]`) before signing.
+
+<Note>
+  Some staged Protocol V2 flows (such as [`newSto`](/api-reference/endpoint/prepare-newSto) escrow setup or [`claimTokens`](/api-reference/endpoint/prepare-claimTokens) while `closeOffer` is settling) can return HTTP `202` with `transactions: null`, `txId: null`, and `nextAction: "wait-and-retry"`. When that happens, wait briefly and repeat the same prepare call instead of signing.
+</Note>
 
 <Steps>
   <Step title="Sign every returned transaction">
-    Sign each entry locally with the wallet that sends the transaction — `signerAddress`, or `investorAddress` for `newInvest` and `claimTokens`. It must be whitelisted by Brickken, and it needs native gas on the target chain.
+    Sign each entry locally with the wallet that sends the transaction — the issuer wallet associated with your API key (`signerAddress`), or the investor's registered wallet for `newInvest` and `claimTokens`. The signing wallet needs native gas on the target chain.
   </Step>
   <Step title="Submit the signed payloads">
     `POST` them to [`/send-transactions`](/api-reference/endpoint/send) as `{ txId, signedTransactions }` and Brickken broadcasts for you.
 
-    If you would rather broadcast yourself, prepare with `executionMode: "client-broadcast"` and confirm afterwards with `{ txId, txHash }` instead.
+    If you would rather broadcast yourself, prepare with `executionMode: "client-broadcast"` and reconcile afterwards with `{ txId, txHash }` instead.
   </Step>
   <Step title="Poll until it confirms">
     Call [`GET /get-transaction-status`](/api-reference/endpoint/get-transaction-status) with the `txId`. A `pending` status means it is broadcast but not yet mined — do not resubmit.

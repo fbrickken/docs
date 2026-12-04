@@ -12,7 +12,7 @@ Everything here runs against **sandbox** — nothing moves real value.
 
     const bkn = new Brickken({ env: 'sandbox', apiKey: process.env.BRICKKEN_API_KEY })
 
-    const token = await bkn.tokenization.info({ tokenSymbol: 'EXMPL' })
+    const token = await bkn.tokenization.info({ tokenSymbol: 'EXMPL', chainId: '11155111' })
     const offerings = await bkn.sto.list({ tokenSymbol: 'EXMPL' })
     ```
 
@@ -29,7 +29,7 @@ Everything here runs against **sandbox** — nothing moves real value.
         supplyCap: '1000000',
         url: 'https://example.com/token-docs',
       },
-      { signerAddress: '0xYourWhitelistedWallet' },
+      { signerAddress: '0xYourTokenizerWallet' },
     )
 
     prepared.txId
@@ -53,20 +53,21 @@ Everything here runs against **sandbox** — nothing moves real value.
     ```
 
     <Note>
-    `signerAddress` must be whitelisted by Brickken first. Ask for it when you [request your key](/get-started/request-api-key).
+    An API key does **not** require a separately whitelisted factory signer. On Protocol V2 networks (including Sepolia in Sandbox), `tokenization.create` also charges a creation fee (`info.feeAmount` of `info.feeToken`) paid to `info.factoryAddress` — approve the fee token first. See [Protocol V2](/api-reference/guides/protocol-v2).
     </Note>
   </Tab>
 
   <Tab title="Agentic API — with a wallet">
-    No API key. The signer pays with x402 and Brickken's relayer does the rest:
+    No API key. The signer pays with x402 and signs locally (`client-signed` default; for Brickken-relayed execution on Base, see [Base MCP](/mcp/base-mcp)):
 
     ```ts
     import { Brickken } from 'brickken-sdk'
     import { fromPrivateKey } from 'brickken-sdk/adapters/private-key'
 
+    const signer = fromPrivateKey(process.env.BRICKKEN_PRIVATE_KEY!)
     const bkn = new Brickken({
       env: 'sandbox',
-      signer: fromPrivateKey(process.env.BRICKKEN_PRIVATE_KEY!),
+      signer,
       payment: {
         maxAmountBaseUnits: '50000',                  // ceiling in the asset's base units
         onPaymentRequired: async quote => {
@@ -84,7 +85,7 @@ Everything here runs against **sandbox** — nothing moves real value.
         serviceName: 'A2A',
         serviceEndpoint: 'https://agent.example/.well-known/agent-card.json',
       },
-      { execute: true },                               // relayed prepare is free here; this also pays and sends
+      { execute: true, signerAddress: await signer.address() },
     )
 
     console.log(agent.info?.agentUuid)                 // save it: set-uri and set-metadata need it
@@ -94,26 +95,27 @@ Everything here runs against **sandbox** — nothing moves real value.
     Drop `execute: true` to prepare only and inspect the quote before committing:
 
     ```ts
-    const prepared = await bkn.agent.register(input)
-    prepared.x402Requirements    // what sending will cost
+    const prepared = await bkn.agent.register(input, { signerAddress: await signer.address() })
+    prepared.x402Requirements    // what the operation will cost
     prepared.sent                // undefined: nothing was sent
     ```
 
-    Fund the wallet with Base Sepolia USDC first — the exact asset and amount come from the live quote.
+    Fund the wallet with Base Sepolia USDC (for x402) and Base Sepolia ETH (for gas).
   </Tab>
 
   <Tab title="No credential at all">
-    Two things work with nothing configured: the public reads, and preparing an x402-eligible agentic method.
+    Public discovery endpoints work with nothing configured:
 
     ```ts
     import { Brickken } from 'brickken-sdk'
 
     const bkn = new Brickken({ env: 'sandbox' })
 
-    const network = await bkn.network.info({ chainId: '11155111' })
+    const x402Discovery = await bkn.discovery.x402()
+    const openapi = await bkn.discovery.openapi()
     ```
 
-    Sending always needs a credential. Attempting it without one raises `ValidationError` before any request leaves your process.
+    Dapp API reads (including `bkn.network.info`) require `apiKey`, and sending always needs a credential. Attempting to send without one raises `ValidationError` before any request leaves your process.
   </Tab>
 </Tabs>
 

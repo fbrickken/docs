@@ -7,64 +7,53 @@ Confirms or broadcasts a prepared transaction. It works uniformly for every tran
 
 For x402-eligible agentic methods, authenticate with either `x-api-key` or an x402 payment. To pay, omit `x-api-key`, read the `PAYMENT-REQUIRED` header from the `402` response, then retry with `X-PAYMENT`.
 
-## The three execution modes
+## Execution modes
 
 Which shape you send is decided at **prepare** time by `executionMode`, and the send must match — a mismatch is rejected with `Prepared transaction was not created for … execution`.
 
-| `executionMode` | Who signs | Who broadcasts | You send | Cost split |
+| `executionMode` | Who signs | Who broadcasts | You send | Where supported |
 | --- | --- | --- | --- | --- |
-| `client-signed` *(default)* | You | Brickken | `txId` + `signedTransactions` | half at prepare, half at send |
-| `client-broadcast` | You | **You** | `txId` + `txHash` | half at prepare, half at send |
-| `brickken-relayed` | Brickken's relayer | Brickken | `txId` + `transactions` | free prepare, full price at send |
+| `client-signed` *(default)* | You | Brickken | `txId` + `signedTransactions` | All REST, SDK, CLI, and MCP flows |
+| `client-broadcast` | You | **You** | `txId` + `txHash` | All REST, SDK, CLI, and MCP flows |
 
-**`client-broadcast`** is for teams that already own their broadcasting: you sign *and* submit the transaction to the chain yourself, then tell Brickken the resulting hash so it can reconcile its record. It works for Dapp API methods as well as agentic ones. `brickken-relayed` is the only mode restricted to x402-eligible agentic methods.
+**`client-broadcast`** is for teams that already own their broadcasting: you sign *and* submit the transaction to the chain yourself, then tell Brickken `{ txId, txHash }` so it can reconcile the mined receipt without rebroadcasting.
+
+<Note>
+  **Relayed execution (`brickken-relayed`)** is only available through the dedicated [Base MCP server](/mcp/base-mcp#relayed-execution) path using x402 payments. Direct REST API, SDK, CLI, and standard Brickken MCP integrations use `client-signed` (default) or `client-broadcast`.
+</Note>
 
 ## Parameters
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `txId` | string \| string[] | Yes | Transaction ID(s) from the prepare response. An array only in client-signed mode; a single string otherwise. |
-| `signedTransactions` | string \| string[] | client-signed | Signed transaction hex string(s) starting with `0x`. A single string (legacy) or an array matching the format of `txId`. |
-| `txHash` | string | client-broadcast | Hash of the transaction you already broadcast. Exactly one, paired with exactly one `txId`. |
-| `transactions` | object[] | brickken-relayed | Exactly one prepared call `{ to, data, value }` returned by prepare. |
+| `txId` | string \| string[] | Yes | Transaction ID(s) from the prepare response. An array only in `client-signed` mode; a single string otherwise. |
+| `signedTransactions` | string \| string[] | `client-signed` | Signed transaction hex string(s) starting with `0x`. A single string (legacy) or an array matching the format of `txId`. |
+| `txHash` | string | `client-broadcast` | Hash of the transaction you already broadcast. Exactly one, paired with exactly one `txId`. |
 
 > [!IMPORTANT]
-> Send exactly one of `signedTransactions`, `txHash`, or `transactions` — never two. A `brickken-relayed` send requires x402 payment; API keys are not accepted on that path.
+> Send either `signedTransactions` or `txHash` — never both.
 
 ## Request Body
 
-### Brickken-relayed (recommended for agentic methods)
-
-```json
-{
-  "txId": "0x11769b5c2028a8ed0a3bdc7599e244aee68e2cae80261d8954e44c3b5cb621a4",
-  "transactions": [
-    { "to": "0xRegistry", "data": "0x...", "value": "0x0" }
-  ]
-}
-```
-
-Pay with the `X-PAYMENT` header. Brickken verifies the payment, signs with its relayer, and broadcasts. The payment is settled only after the operation confirms on-chain.
-
-### Legacy Format (Single Transaction)
-
-```json
-{
-  "signedTransactions": "0x02f8b1018203e8843b9aca00850ba43b740082520894742d35cc6634c0532925a3b8d4c9db96c4b4d8b80b844a9059cbb000000000000000000000000456789abcdef...",
-  "txId": "0x11769b5c2028a8ed0a3bdc7599e244aee68e2cae80261d8954e44c3b5cb621a4"
-}
-```
-
-### Array Format (Multiple Transactions)
+### Array Format (Recommended for `client-signed`)
 
 ```json
 {
   "signedTransactions": [
-    "0x02f8b1018203e8843b9aca00850ba43b740082520894742d35cc6634c0532925a3b8d4c9db96c4b4d8b80b844a9059cbb000000000000000000000000456789abcdef..."
+    "0x02f8b1018203e8843b9aca00850ba43b740082520894742d35cc6634c0532925a3b844bc454e4438f44e80b844a9059cbb000000000000000000000000456789abcdef..."
   ],
   "txId": [
     "0x11769b5c2028a8ed0a3bdc7599e244aee68e2cae80261d8954e44c3b5cb621a4"
   ]
+}
+```
+
+### Single Transaction Format (`client-signed`)
+
+```json
+{
+  "signedTransactions": "0x02f8b1018203e8843b9aca00850ba43b740082520894742d35cc6634c0532925a3b844bc454e4438f44e80b844a9059cbb000000000000000000000000456789abcdef...",
+  "txId": "0x11769b5c2028a8ed0a3bdc7599e244aee68e2cae80261d8954e44c3b5cb621a4"
 }
 ```
 
@@ -79,7 +68,7 @@ Prepare with `executionMode: "client-broadcast"`, sign and broadcast the transac
 }
 ```
 
-Exactly one `txId` and one `txHash` — arrays are rejected. Brickken reconciles the hash against the prepared record and updates its own state, so the transaction shows up in `get-transaction-status` and in the dApp like any other. Resubmitting the same pair is idempotent.
+Exactly one `txId` and one `txHash` — arrays are rejected. Brickken reconciles the hash against the prepared record without rebroadcasting, so the transaction shows up in `get-transaction-status` and in the dApp like any other. Resubmitting the same pair is idempotent.
 
 ## Response
 
@@ -94,6 +83,8 @@ Exactly one `txId` and one `txHash` — arrays are rejected. Brickken reconciles
 
 ### Error Response
 
+When every transaction in a submitted batch fails, `/send-transactions` returns the error's HTTP status (`4xx` or `502`) rather than `200` with `success: false`. Always check the HTTP status code before inspecting the response body.
+
 ```json
 {
   "error": {
@@ -101,7 +92,7 @@ Exactly one `txId` and one `txHash` — arrays are rejected. Brickken reconciles
     "message": "Transaction signature is invalid",
     "details": {
       "transactionIndex": 0,
-      "expectedSigner": "0x742d35Cc6634C0532925a3b8D4C9db96c4b4d8b",
+      "expectedSigner": "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
       "actualSigner": "0x..."
     }
   }
@@ -110,18 +101,17 @@ Exactly one `txId` and one `txHash` — arrays are rejected. Brickken reconciles
 
 ## Workflow
 
-**Client-signed**
+**Client-signed (default)**
 
 1. **Prepare**: call `/prepare-transactions` with your method, parameters, and `signerAddress`.
-2. **Sign**: sign each transaction in the returned `transactions` array with your wallet.
+2. **Sign**: normalize `transactions` to an array (`Array.isArray(res.transactions) ? res.transactions : [res.transactions]`) — Protocol V2 `newTokenization` returns a single object — and sign each entry in order with your wallet.
 3. **Send**: submit `signedTransactions` + `txId` to this endpoint (with `X-PAYMENT` for x402 methods).
 
-**Brickken-relayed**
+**Client-broadcast**
 
-1. **Prepare** (free): call `/prepare-transactions` (or an `/x402/...` facade) with `executionMode: "brickken-relayed"` and omit `signerAddress`.
-2. **Send + pay**: submit `transactions` + `txId`, retry with `X-PAYMENT`. Brickken signs and broadcasts; the payment settles only after on-chain confirmation.
-
-A relayed send returns `200` with `status: "confirmed"` once the receipt is in, or `202` with `status: "pending"` if the operation was broadcast but not yet confirmed — in which case poll `/get-transaction-status` rather than resubmitting.
+1. **Prepare**: call `/prepare-transactions` with `executionMode: "client-broadcast"`.
+2. **Sign & broadcast**: sign locally and broadcast through your own RPC.
+3. **Reconcile**: submit `{ txId, txHash }` to this endpoint so Brickken records and tracks the mined receipt without rebroadcasting.
 
 ## Supported Transaction Types
 
@@ -133,7 +123,7 @@ This endpoint accepts transactions for all methods supported by `/prepare-transa
 
 ## Transaction Status
 
-After submitting transactions, check their status using the `/get-transaction-status` endpoint with the returned transaction hash (`hash`) or the original transaction ID (`txId`) from `/prepare-transactions`. For `brickken-relayed` transactions, no API key is required to poll status.
+After submitting transactions, check their status using the `/get-transaction-status` endpoint with the returned transaction hash (`hash`) or the original transaction ID (`txId`) from `/prepare-transactions`.
 
 For x402 sends, the batch must contain only x402-eligible agentic prepared transactions and all transactions must be on the same chain.
 
@@ -141,5 +131,4 @@ For x402 sends, the batch must contain only x402-eligible agentic prepared trans
 
 - Always verify transaction details (chain, recipient, token, amount, and the quoted USDC price) before paying or signing.
 - Ensure the `txId` matches the one received from `/prepare-transactions`.
-- In `client-signed` mode, use secure signing methods and never share or expose private keys in client-side code.
-- In `brickken-relayed` mode you sign only the x402 payment authorization; never resubmit or re-pay a `txId` once an operation hash exists — poll status instead.
+- In `client-signed` and `client-broadcast` modes, use secure signing methods and never share or expose private keys in client-side code.

@@ -7,4 +7,8 @@ import NextSignAndSend from '/snippets/next-sign-and-send.mdx';
 
 Prepares unsigned transactions for transferring tokens from the signer's address to another address. Use `POST /prepare-transactions` with `method=transferTo`.
 
+<Note>
+  **Protocol V2:** ERC-7943 security tokens enforce **both** sender and recipient whitelists on chain. Ensure both `signerAddress` and `to` are whitelisted for sending and receiving before broadcasting.
+</Note>
+
 <NextSignAndSend />

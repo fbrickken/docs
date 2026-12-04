@@ -13,8 +13,8 @@ Prepares unsigned transactions for distributing payment token dividends to holde
 - Amounts are specified in whole units (e.g., 10 for 10 USDT)
 - The signer must have sufficient balance of the payment token
 - Wait for the payment-token approval to be confirmed on chain before preparing the distribution.
-- V2 supports `STO7943` assets, including `FUND`. Use the dashboard's [debt repayment flow](/api-reference/guides/protocol-v2#debt-and-bill-factoring-repayments) for V2 `DEBT` and `BILL_FACTORING`.
-- Only the tokenizer can distribute dividends for their tokens
+- V2 supports `STO7943` assets, including `FUND` and `REVENUE_SHARE`. Calling `dividendDistribution` on V2 `DTO7943` assets (`DEBT` or `BILL_FACTORING`) returns **400** — use the dashboard's [debt repayment flow](/api-reference/guides/protocol-v2#debt-and-bill-factoring-repayments) instead.
+- Only the tokenizer can distribute dividends for their tokens; the API derives `tokenizerEmail` and `signerAddress` from your API key and enforces token ownership (`403` otherwise).
 
 ## Which token, and which spender
 

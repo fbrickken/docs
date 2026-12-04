@@ -29,7 +29,7 @@
       "post": {
         "operationId": "prepare_mintToken",
         "summary": "Prepare a token mint",
-        "description": "Prepares the unsigned transactions that mint tokens to one or more investors.",
+        "description": "Prepares the unsigned transactions that mint tokens to one or more investors. On Protocol V2, mints are batched into a single `multicall` transaction (preceded by a whitelist `multicall` when recipients need whitelisting), and identical in-flight mints return `409 MINT_OPERATION_IN_PROGRESS`.",
         "security": [
           {
             "apiKeyAuth": []
@@ -105,6 +105,11 @@
                           "type": "boolean",
                           "description": "Optional. Whether the recipient should be whitelisted before minting. Defaults to true unless explicitly false.",
                           "example": true
+                        },
+                        "needKyc": {
+                          "type": "boolean",
+                          "description": "Optional. Defaults to `true`. Setting `false` creates the investor with no KYC requirement (`NOT_REQUIRED`) and is accepted in Sandbox only.",
+                          "example": false
                         },
                         "name": {
                           "type": "string",
@@ -264,6 +269,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "An identical Protocol V2 mint batch is already in flight (`MINT_OPERATION_IN_PROGRESS`)."
           }
         }
       }

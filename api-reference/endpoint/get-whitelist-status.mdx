@@ -14,7 +14,7 @@ Checks the token contract directly to determine whether an address is whiteliste
 
 ```bash
 curl --request GET \
-  --url 'https://api.sandbox.brickken.com/get-whitelist-status?tokenSymbol=EXMPL&address=0x742d35Cc6634C0532925a3b8D4C9db96c4b4d8b' \
+  --url 'https://api.sandbox.brickken.com/get-whitelist-status?tokenSymbol=EXMPL&address=0x742d35Cc6634C0532925a3b844Bc454e4438f44e' \
   --header 'x-api-key: YOUR_API_KEY'
 ```
 
@@ -23,7 +23,7 @@ curl --request GET \
 ```json
 {
   "isWhitelisted": true,
-  "address": "0x742d35Cc6634C0532925a3b8D4C9db96c4b4d8b",
+  "address": "0x742d35Cc6634C0532925a3b844Bc454e4438f44e",
   "tokenSymbol": "EXMPL",
   "source": "blockchain"
 }
@@ -31,3 +31,7 @@ curl --request GET \
 
 `address` is returned in checksummed form, and `source` is always `blockchain` because the flag is read from the
 token contract rather than from Brickken's database.
+
+<Note>
+  **Protocol V2:** `isWhitelisted` returns `true` only when the address is enabled for **both sending and receiving** on the ERC-7943 token contract.
+</Note>

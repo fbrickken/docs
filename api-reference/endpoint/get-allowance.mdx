@@ -31,6 +31,8 @@ curl --request GET \
 
 ```json
 {
-  "allowance": "1000000000000000000"
+  "allowance": "1000.0"
 }
 ```
+
+The value is formatted in human units using the payment token's own decimals (for example `"1000.0"` for 1,000 USDT/USDC). Missing token or allowance data returns **404**.

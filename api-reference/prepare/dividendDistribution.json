@@ -29,7 +29,7 @@
       "post": {
         "operationId": "prepare_dividendDistribution",
         "summary": "Prepare a dividend distribution",
-        "description": "Prepares a payment-token distribution. On V2, approve the PaymentHandler as spender and use an STO7943 asset. On V1, approve the security token contract. Confirm the allowance before preparing.",
+        "description": "Prepares a payment-token distribution. On V2, approve `paymentHandlerAddress` as spender and use an `STO7943` asset (including `FUND` and `REVENUE_SHARE`); V2 `DTO7943` (`DEBT`/`BILL_FACTORING`) returns 400. On V1, approve the security token contract (`tokenAddress`). Confirm the allowance before preparing.",
         "security": [
           {
             "apiKeyAuth": []
@@ -204,6 +204,12 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Insufficient payment token balance or allowance, or unsupported V2 token type (e.g. `DEBT` or `BILL_FACTORING` `DTO7943` asset)."
+          },
+          "403": {
+            "description": "API key does not own the requested token symbol (or it does not exist)."
           }
         }
       }

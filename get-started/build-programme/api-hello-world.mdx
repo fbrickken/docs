@@ -31,8 +31,8 @@ Allow 10–15 minutes for setup and one sandbox tokenization, depending on walle
   <Step title="Use a sandbox account and API key">
     [Request a sandbox API key](/get-started/request-api-key) with the email of the tokenizer account. Your key needs one `newTokenization` credit.
   </Step>
-  <Step title="Whitelist the signing wallet">
-    Ask Brickken to whitelist the wallet you will use as `signerAddress` in the same key request. The API rejects an unknown signer before it prepares a transaction.
+  <Step title="Use your tokenizer wallet as signer">
+    Use the wallet address associated with your tokenizer account as `signerAddress` (a testnet-only wallet on Ethereum Sepolia). On Protocol V2 (active on Sepolia in Sandbox), `newTokenization` also charges a creation fee in `feeToken` paid to `factoryAddress` — approve `feeToken` to `factoryAddress` for at least `feeAmount` if required by the network (see [Protocol V2](/api-reference/guides/protocol-v2#newtokenization)).
   </Step>
   <Step title="Fund the wallet with Sepolia ETH">
     The wallet signs the prepared transaction and pays native gas on Ethereum Sepolia. Use a testnet-only wallet.
@@ -91,7 +91,7 @@ The program generates a unique 2–5 character uppercase symbol, derives the sig
 
 ## What the code does
 
-1. `POST /prepare-transactions` returns unsigned transactions and an internal `txId`. Preparing does not touch the chain.
+1. `POST /prepare-transactions` returns an internal `txId` and unsigned `transactions` (a single transaction object on Protocol V2, or an array on V1 — the example normalizes both shapes to an array). On Protocol V2, `info` also includes `factoryAddress`, `feeToken`, and `feeAmount` for the creation fee. Preparing does not touch the chain.
 2. `ethers` signs every returned transaction locally with the wallet matching `signerAddress`.
 3. `POST /send-transactions` receives `{ txId, signedTransactions }` and broadcasts the signed payload.
 4. `GET /get-transaction-status?txId=...` is polled until the status is `success`.
@@ -139,7 +139,8 @@ The check runs TypeScript type-checking and mocked tests for:
 | Symptom | Check |
 | --- | --- |
 | `BRICKKEN_API_KEY is required` | Copy `.env.example` to `.env` and set the sandbox key. |
-| Prepare rejects `signerAddress` | Ask Brickken to whitelist the exact wallet derived from `BRICKKEN_PRIVATE_KEY`. |
+| Prepare rejects `signerAddress` | Ensure `BRICKKEN_PRIVATE_KEY` derives a valid EVM address matching the tokenizer wallet for your sandbox account. |
+| Simulation fails on creation fee (V2) | Approve `info.feeToken` to `info.factoryAddress` for at least `info.feeAmount` using [`approve`](/api-reference/endpoint/prepare-approve), and confirm the wallet holds enough `feeToken`. |
 | `Out of credits for newTokenization` | Request a key with an available sandbox `newTokenization` credit. |
 | The transaction is rejected | Confirm the wallet has Sepolia ETH and that the key, tokenizer email, and signer belong to the same sandbox account. |
 | The final read cannot find the symbol | Wait for `status: success`; do not reuse a symbol from a failed or pending run. |

@@ -65,11 +65,13 @@ curl --request GET \
 
 No key yet? [Request one](/get-started/request-api-key) — the form opens a prefilled email to `tech@brickken.com`.
 
-### Your signer address must be whitelisted
+### Signer identity and token ownership
 
-An API key alone is not enough to write. The wallet you pass as `signerAddress` must be **whitelisted by Brickken** before any `prepare-transactions` call will accept it. Ask for the whitelist in the same request as the key — the form has a field for it.
+An API key does **not** require a separately whitelisted factory signer. Use the wallet address associated with your tokenizer account as `signerAddress`, and make sure it holds native gas (plus, on Protocol V2 `newTokenization`, an approved creation-fee allowance to `factoryAddress`).
 
-Once that wallet performs a `newTokenization`, it becomes the **tokenizer** for the resulting token. Only the tokenizer can mint it, distribute its dividends, or manage its investor whitelist.
+For `newSto`, `whitelist`, `dividendDistribution`, and `closeOffer`, the API automatically derives `tokenizerEmail` and `signerAddress` from your API key and enforces that your company owns the requested token symbol — otherwise the call fails with **403** `API key does not own token symbol "<SYMBOL>" (or it does not exist).`.
+
+Once a wallet performs a `newTokenization`, it becomes the **tokenizer** for the resulting token. Only an authorized role (the tokenizer / role holder) can mint it, distribute its dividends, or manage its investor whitelist.
 
 ### Sandbox and production keys are separate
 
@@ -112,17 +114,17 @@ Rate limiting applies to `POST /prepare-transactions` only.
 
 Exceeding a limit returns `429` with `Retry-After: 60`.
 
-### Not every endpoint enforces a key the same way
+### Every Dapp API endpoint requires a key
 
-Authentication is applied per endpoint rather than globally, and the behaviour is not uniform. Three examples from sandbox:
+All Dapp API endpoints — including `GET /get-network-info` — require `x-api-key`. Because validation is applied per endpoint, missing-key responses vary across routes:
 
 | Call | Without a key |
 | --- | --- |
-| `GET /get-network-info` | `200` — this read is public |
+| `GET /get-network-info` | `401` / `400` — requires `x-api-key` |
 | `GET /get-token-info` | `401 API key is required for this endpoint` |
 | `GET /get-stos` | `400 API key is missing from headers.` |
 
-Treat both `400` and `401` as "you need a key here", and do not assume a read is public because a neighbouring one is.
+Treat both `400` and `401` as "you need a key here", and always include `x-api-key` on every Dapp API call.
 
 ## Using x402 payment
 
@@ -202,11 +204,11 @@ import { Brickken } from 'brickken-sdk'
 
 const bkn = new Brickken({ env: 'production', apiKey: process.env.BRICKKEN_API_KEY })
 
-await bkn.tokenization.info({ tokenSymbol: 'EXMPL' })
+await bkn.tokenization.info({ tokenSymbol: 'EXMPL', chainId: '11155111' })
 await bkn.sto.list({ tokenSymbol: 'EXMPL' })
 ```
 
-Dapp writes default to `client-signed`, so they also need a signer and a whitelisted `signerAddress`. See [SDK](/sdk/introduction) for the full surface.
+Dapp writes default to `client-signed`, so they also need a signer wallet funded with native gas. See [SDK](/sdk/introduction) for the full surface.
 
 ### MCP — full Dapp API access with an API key
 
@@ -246,7 +248,7 @@ export BRICKKEN_API_KEY=...
 brickken kyc create-link --email investor@example.com --need-kyc true
 brickken agent list --chain 84532 --limit 20
 brickken rams status --chain 11155111 --agent 0x… --principal 0x…
-brickken dapp get --path /get-token-info --query tokenSymbol=EXMPL
+brickken dapp get --path /get-token-info --query tokenSymbol=EXMPL --query chainId=11155111
 ```
 
 ## Error reference
@@ -262,7 +264,8 @@ brickken dapp get --path /get-token-info --query tokenSymbol=EXMPL
 | `402 Payment Required` | Read `PAYMENT-REQUIRED`, sign, and retry with `X-PAYMENT` |
 | `Out of credits for <method>` | Your plan's balance for that method is exhausted |
 | `Out of credits for faucet` | The API key has spent its 10 dedicated lifetime faucet claims |
-| `Unauthorized token symbol` | Your key did not tokenize that symbol |
+| `403 API key does not own token symbol "<SYMBOL>" (or it does not exist).` | Your API key's company does not own that token symbol (or it has not confirmed yet) |
+| `Unauthorized token symbol` | Legacy scoping rejection when the key did not tokenize that symbol |
 | `429` with `Retry-After: 60` | Rate limited on `prepare-transactions` |
 
 These are authentication and quota errors. For request validation, preflight failures, and raw

@@ -9,13 +9,20 @@ description: 'Create API-key-authenticated investor KYC links from the Brickken 
 brickken kyc create-link \
   --email investor@example.com \
   --need-kyc true \
+  --token-symbol EXMPL \
+  --wallet-address 0x742d35Cc6634C0532925a3b844Bc454e4438f44e \
   --json
 ```
 
 | Flag | Type | Required | Description |
 | --- | --- | --- | --- |
-| `--email <email>` | string | Yes | Investor email address |
+| `--email <email>` | string | Yes¹ | Investor email address |
 | `--need-kyc <true\|false>` | boolean | No | Whether verification is required; defaults to `true` |
+| `--token-symbol <symbol>` | string | No | Token symbol to associate the investor with (defaults to your API key's latest token) |
+| `--wallet-address <address>` | string | No | Investor EVM wallet address to bind during creation |
+| `-f, --file <path>` | string | No | JSON/YAML file containing request fields |
+
+¹ Provide via `--email` or inside `--file`.
 
 <Warning>
 The command can create an investor account. Brickken does not email the investor, so treat the returned Sumsub URL and temporary password as sensitive and do not store them in shell history, logs, or source control.

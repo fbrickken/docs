@@ -5,6 +5,7 @@ openapi: '/api-reference/prepare/approve.json POST /prepare-transactions'
 ---
 
 import NextSignAndSend from '/snippets/next-sign-and-send.mdx';
+import ProtocolV2Spenders from '/snippets/protocol-v2-spenders.mdx';
 
 Prepares unsigned transactions for approving a spender to use tokens on behalf of the signer. Use `POST /prepare-transactions` with `method=approve`.
 
@@ -29,15 +30,19 @@ Prepares unsigned transactions for approving a spender to use tokens on behalf o
 
 ## Choosing the spender
 
-Allowances are **per spender**. An allowance granted to one contract gives nothing to another, so an
-investor who has invested in one offering still has to approve the next offering's escrow separately.
+Allowances are **per spender**. An allowance granted to one contract gives nothing to another, so always read the spender for your protocol version:
 
-| Purpose | `tokenSymbol` | `spenderAddress` |
-| --- | --- | --- |
-| Investing in an offering | the offering's payment token | `escrowAddress` |
-| Distributing dividends | the asset's payment token | `tokenAddress` (the STO token contract) |
+<ProtocolV2Spenders />
 
-Both addresses come from the same call:
+For Protocol V2 networks, read `factoryAddress`, `universalEscrowAddress`, and `paymentHandlerAddress` from [`GET /get-network-info`](/api-reference/endpoint/get-network-info) (requires `x-api-key`):
+
+```bash
+curl --request GET \
+  --url 'https://api.sandbox.brickken.com/get-network-info?chainId=aa36a7' \
+  --header 'x-api-key: YOUR_API_KEY'
+```
+
+For Protocol V1 tokens (or to inspect `paymentTokenAddress` and `companyWalletAddress` for any token), call [`GET /get-tokenizer-info`](/api-reference/endpoint/get-tokenizer-info):
 
 ```bash
 curl --request GET \
@@ -47,20 +52,19 @@ curl --request GET \
 
 ## Approving payment tokens for dividend distributions
 
-Before calling `dividendDistribution`, approve the tokenized asset's configured payment token and set `spenderAddress` to the **STO token contract address**.
+Before calling `dividendDistribution`, approve the tokenized asset's configured payment token to the right spender for the token's protocol version:
 
-Use the response fields as follows:
-
-- `tokenAddress` → `spenderAddress` in the `approve` request
-- `paymentTokenAddress` → the ERC-20 contract being approved; use its configured symbol, such as `USDT`, as `tokenSymbol`
-- `companyWalletAddress` → `tokenizerAddress` when approving a shared payment token
-- `escrowAddress` → **do not use this as the spender for `dividendDistribution`**
+- **Protocol V2 (`STO7943`)**: set `spenderAddress` to the network's `paymentHandlerAddress` from [`GET /get-network-info`](/api-reference/endpoint/get-network-info).
+- **Protocol V1**: set `spenderAddress` to the STO `tokenAddress` from [`GET /get-tokenizer-info`](/api-reference/endpoint/get-tokenizer-info).
+- `paymentTokenAddress` → the ERC-20 contract being approved; use its configured symbol, such as `USDT`, as `tokenSymbol`.
+- `companyWalletAddress` → `tokenizerAddress` when approving a shared payment token.
+- `escrowAddress` / `universalEscrowAddress` → **do not use this as the spender for `dividendDistribution`**.
 
 <Warning>
-  Approving the payment token to `escrowAddress` does not satisfy the dividend allowance check. The allowance must be from `signerAddress` to the STO `tokenAddress`.
+  Approving the payment token to the escrow does not satisfy the dividend allowance check. The allowance must be from `signerAddress` to `paymentHandlerAddress` (V2) or `tokenAddress` (V1).
 </Warning>
 
-For example, if `get-tokenizer-info` returns the STO address `0x2222222222222222222222222222222222222222` and the configured payment token is USDT:
+For example, if `get-network-info` returns `paymentHandlerAddress` `0x2222222222222222222222222222222222222222` (on V2) or `get-tokenizer-info` returns `tokenAddress` `0x2222222222222222222222222222222222222222` (on V1) and the configured payment token is USDT:
 
 ```json
 {

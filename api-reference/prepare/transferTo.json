@@ -29,7 +29,7 @@
       "post": {
         "operationId": "prepare_transferTo",
         "summary": "Prepare a transfer from the signer",
-        "description": "Prepares the unsigned transaction that transfers tokens from the signer balance to another address.",
+        "description": "Prepares the unsigned transaction that transfers tokens from the signer balance to another address. On Protocol V2 ERC-7943 tokens, both sender and recipient must be whitelisted on chain.",
         "security": [
           {
             "apiKeyAuth": []
@@ -66,7 +66,7 @@
                   },
                   "signerAddress": {
                     "type": "string",
-                    "description": "Required. Wallet that sends the tokens and signs the transfer. It must hold at least `amount`.",
+                    "description": "Required. Wallet that sends the tokens and signs the transfer. It must hold at least `amount` and, on Protocol V2 ERC-7943 tokens, be whitelisted to send.",
                     "example": "0x742d35Cc6634C0532925a3b844Bc454e4438f44e"
                   },
                   "tokenSymbol": {

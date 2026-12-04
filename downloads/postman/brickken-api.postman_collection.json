@@ -191,13 +191,22 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/faucet/bkn",
-              "host": ["{{baseUrl}}"],
-              "path": ["faucet", "bkn"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "faucet",
+                "bkn"
+              ]
             },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"recipientAddress\": \"{{recipientAddress}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "description": "Requests 100 BKN on Ethereum Sepolia. The inherited API key consumes one of 10 dedicated lifetime faucet credits. The pre-request script materializes and validates UUID v4; keep it for retries and clear bknFaucetIdempotencyKey before a new claim. The x402 alternative costs 0.01 USDC, but Postman does not sign the payment payload automatically."
           },
@@ -230,7 +239,7 @@
             "description": "Prepare Transactions\n\n**Description:** This endpoint prepares unsigned transactions for the method selected in the `method` field. For exact required and optional body fields, use the method-specific endpoints under Create Transaction.\n\n**Headers:**\n- `x-api-key`: `YOUR_API_KEY` for API-key auth, or `X-Payment` for x402 retries on eligible agentic methods\n- `Content-Type`: `application/json`\n\n**Common Request Body Parameters:**\n- `method` (string, required): Operation to prepare.\n- `chainId` (string, required): Blockchain network identifier. Hex format is recommended, for example `aa36a7` for Sepolia.\n- `signerAddress` (string, conditionally required): Wallet address that signs the prepared transaction. Most methods require it; `newInvest` and `claimTokens` can use `investorAddress` as the signer.\n- `gasLimit` (string, optional): Gas limit override. If omitted, the API estimates gas automatically.\n- `privateRpcUrl` (string, optional): Private RPC URL override.\n- `nonce` (integer, optional): Nonce override. If omitted, the API reads the pending nonce from the RPC.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"method\": \"newTokenization\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b8D4C9db96c4b4d8b\",\n  \"chainId\": \"aa36a7\",\n  \"tokenizerEmail\": \"tokenizer@example.com\",\n  \"name\": \"Example Token\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"tokenType\": \"EQUITY\",\n  \"supplyCap\": \"1000000\",\n  \"url\": \"https://example.com/token-docs\",\n  \"preMints\": [\n    {\n      \"amount\": \"1000\"\n    }\n  ],\n  \"initialHolders\": [\n    {\n      \"walletAddress\": \"0x1111111111111111111111111111111111111111\"\n    }\n  ]\n}",
+              "raw": "{\n  \"method\": \"newTokenization\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b844Bc454e4438f44e\",\n  \"chainId\": \"{{chainId}}\",\n  \"tokenizerEmail\": \"tokenizer@example.com\",\n  \"name\": \"Example Token\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"tokenType\": \"EQUITY\",\n  \"supplyCap\": \"1000000\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -262,7 +271,7 @@
             "description": "newTokenization\n\nPrepares unsigned transactions for the newTokenization method.\n\nNote: the request URL is always `/prepare-transactions`; this variant is selected by the `method` field in the body.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"method\": \"newTokenization\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b8D4C9db96c4b4d8b\",\n  \"chainId\": \"aa36a7\",\n  \"tokenizerEmail\": \"tokenizer@example.com\",\n  \"name\": \"Example Token\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"tokenType\": \"EQUITY\",\n  \"supplyCap\": \"1000000\",\n  \"url\": \"https://example.com/token-docs\",\n  \"preMints\": [\n    {\n      \"amount\": \"1000\"\n    }\n  ],\n  \"initialHolders\": [\n    {\n      \"walletAddress\": \"0x1111111111111111111111111111111111111111\"\n    }\n  ]\n}",
+              "raw": "{\n  \"method\": \"newTokenization\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b844Bc454e4438f44e\",\n  \"chainId\": \"{{chainId}}\",\n  \"tokenizerEmail\": \"tokenizer@example.com\",\n  \"name\": \"Example Token\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"tokenType\": \"EQUITY\",\n  \"supplyCap\": \"1000000\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -294,7 +303,7 @@
             "description": "newSto\n\nPrepares unsigned transactions for the newSto method.\n\nNote: the request URL is always `/prepare-transactions`; this variant is selected by the `method` field in the body.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"method\": \"newSto\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b8D4C9db96c4b4d8b\",\n  \"chainId\": \"aa36a7\",\n  \"tokenizerEmail\": \"tokenizer@example.com\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"tokenAmount\": \"1000\",\n  \"offeringName\": \"Series A\",\n  \"startDate\": \"2026-09-01T00:00:00.000Z\",\n  \"endDate\": \"2026-12-31T23:59:59.000Z\",\n  \"acceptedCoin\": \"USDT\",\n  \"minRaiseUSD\": \"10000\",\n  \"maxRaiseUSD\": \"100000\",\n  \"minInvestment\": \"100\",\n  \"maxInvestment\": \"10000\"\n}",
+              "raw": "{\n  \"method\": \"newSto\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b844Bc454e4438f44e\",\n  \"chainId\": \"aa36a7\",\n  \"tokenizerEmail\": \"tokenizer@example.com\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"tokenAmount\": \"1000\",\n  \"offeringName\": \"Series A\",\n  \"startDate\": \"2027-01-15T12:00:00.000Z\",\n  \"endDate\": \"2027-06-15T23:59:59.000Z\",\n  \"acceptedCoin\": \"USDT\",\n  \"minRaiseUSD\": \"10000\",\n  \"maxRaiseUSD\": \"100000\",\n  \"minInvestment\": \"100\",\n  \"maxInvestment\": \"10000\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -390,7 +399,7 @@
             "description": "closeOffer\n\nPrepares unsigned transactions for the closeOffer method.\n\nNote: the request URL is always `/prepare-transactions`; this variant is selected by the `method` field in the body.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"method\": \"closeOffer\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b8D4C9db96c4b4d8b\",\n  \"chainId\": \"aa36a7\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"tokenizerEmail\": \"tokenizer@example.com\"\n}",
+              "raw": "{\n  \"method\": \"closeOffer\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b844Bc454e4438f44e\",\n  \"chainId\": \"aa36a7\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"tokenizerEmail\": \"tokenizer@example.com\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -422,7 +431,7 @@
             "description": "mintToken\n\nPrepares unsigned transactions for the mintToken method.\n\nNote: the request URL is always `/prepare-transactions`; this variant is selected by the `method` field in the body.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"method\": \"mintToken\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b8D4C9db96c4b4d8b\",\n  \"chainId\": \"aa36a7\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"userToMint\": [\n    {\n      \"investorEmail\": \"investor@example.com\",\n      \"investorAddress\": \"0x1111111111111111111111111111111111111111\",\n      \"amount\": \"100\",\n      \"needWhitelist\": true\n    }\n  ]\n}",
+              "raw": "{\n  \"method\": \"mintToken\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b844Bc454e4438f44e\",\n  \"chainId\": \"aa36a7\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"userToMint\": [\n    {\n      \"investorEmail\": \"investor@example.com\",\n      \"investorAddress\": \"0x1111111111111111111111111111111111111111\",\n      \"amount\": \"100\",\n      \"needWhitelist\": true\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -454,7 +463,7 @@
             "description": "whitelist\n\nPrepares unsigned transactions for the whitelist method.\n\nNote: the request URL is always `/prepare-transactions`; this variant is selected by the `method` field in the body.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"method\": \"whitelist\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b8D4C9db96c4b4d8b\",\n  \"chainId\": \"aa36a7\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"userToWhitelist\": [\n    {\n      \"investorAddress\": \"0x1111111111111111111111111111111111111111\",\n      \"investorEmail\": \"investor@example.com\",\n      \"whitelistStatus\": true\n    }\n  ]\n}",
+              "raw": "{\n  \"method\": \"whitelist\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b844Bc454e4438f44e\",\n  \"chainId\": \"aa36a7\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"userToWhitelist\": [\n    {\n      \"investorAddress\": \"0x1111111111111111111111111111111111111111\",\n      \"investorEmail\": \"investor@example.com\",\n      \"whitelistStatus\": true\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -486,7 +495,7 @@
             "description": "burnToken\n\nPrepares unsigned transactions for the burnToken method.\n\nNote: the request URL is always `/prepare-transactions`; this variant is selected by the `method` field in the body.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"method\": \"burnToken\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b8D4C9db96c4b4d8b\",\n  \"chainId\": \"aa36a7\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"amount\": \"100\",\n  \"investorEmail\": \"investor@example.com\"\n}",
+              "raw": "{\n  \"method\": \"burnToken\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b844Bc454e4438f44e\",\n  \"chainId\": \"aa36a7\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"amount\": \"100\",\n  \"investorEmail\": \"investor@example.com\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -518,7 +527,7 @@
             "description": "transferFrom\n\nPrepares unsigned transactions for the transferFrom method.\n\nNote: the request URL is always `/prepare-transactions`; this variant is selected by the `method` field in the body.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"method\": \"transferFrom\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b8D4C9db96c4b4d8b\",\n  \"chainId\": \"aa36a7\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"from\": \"0x1111111111111111111111111111111111111111\",\n  \"to\": \"0x2222222222222222222222222222222222222222\",\n  \"amount\": \"100\"\n}",
+              "raw": "{\n  \"method\": \"transferFrom\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b844Bc454e4438f44e\",\n  \"chainId\": \"aa36a7\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"from\": \"0x1111111111111111111111111111111111111111\",\n  \"to\": \"0x2222222222222222222222222222222222222222\",\n  \"amount\": \"100\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -550,7 +559,7 @@
             "description": "transferTo\n\nPrepares unsigned transactions for the transferTo method.\n\nNote: the request URL is always `/prepare-transactions`; this variant is selected by the `method` field in the body.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"method\": \"transferTo\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b8D4C9db96c4b4d8b\",\n  \"chainId\": \"aa36a7\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"to\": \"0x2222222222222222222222222222222222222222\",\n  \"amount\": \"100\"\n}",
+              "raw": "{\n  \"method\": \"transferTo\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b844Bc454e4438f44e\",\n  \"chainId\": \"aa36a7\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"to\": \"0x2222222222222222222222222222222222222222\",\n  \"amount\": \"100\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -579,7 +588,7 @@
                 "prepare-transactions"
               ]
             },
-            "description": "approve\n\nPrepares unsigned transactions for the approve method. Before `dividendDistribution`, retrieve the tokenized asset with `GET /get-tokenizer-info`, approve its configured payment token, and use the returned `tokenAddress` as `spenderAddress`. Do not use `escrowAddress`; wait for the approval to be confirmed on-chain before preparing the distribution.\n\nNote: the request URL is always `/prepare-transactions`; this variant is selected by the `method` field in the body.",
+            "description": "approve\n\nPrepares unsigned transactions for the approve method. Use the spender that matches the operation and protocol version:\n- V2 `newTokenization` fee: `factoryAddress` (from `newTokenization` `info` or `GET /get-network-info`).\n- `newInvest`: `universalEscrowAddress` (V2, from `GET /get-network-info`) or `escrowAddress` (V1, from `GET /get-tokenizer-info`).\n- `dividendDistribution`: `paymentHandlerAddress` (V2, from `GET /get-network-info`) or `tokenAddress` (V1, from `GET /get-tokenizer-info`).\n\nWait for the approval to confirm on-chain before preparing the next transaction.\n\nNote: the request URL is always `/prepare-transactions`; this variant is selected by the `method` field in the body.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"method\": \"approve\",\n  \"signerAddress\": \"0x1111111111111111111111111111111111111111\",\n  \"chainId\": \"aa36a7\",\n  \"tokenSymbol\": \"USDT\",\n  \"spenderAddress\": \"0x2222222222222222222222222222222222222222\",\n  \"amount\": \"100\",\n  \"tokenizerAddress\": \"0x1111111111111111111111111111111111111111\"\n}",
@@ -611,10 +620,10 @@
                 "prepare-transactions"
               ]
             },
-            "description": "dividendDistribution\n\nPrepares unsigned transactions for the dividendDistribution method. The signer must first approve the configured payment token with the STO `tokenAddress` from `GET /get-tokenizer-info` as spender. An approval to `escrowAddress` does not satisfy the allowance check. Wait for the approval confirmation before preparing this transaction.\n\nNote: the request URL is always `/prepare-transactions`; this variant is selected by the `method` field in the body.",
+            "description": "dividendDistribution\n\nPrepares unsigned transactions for the dividendDistribution method. On Protocol V2, only `STO7943` assets (including `FUND` and `REVENUE_SHARE`) are supported and the signer must approve the payment token to `paymentHandlerAddress` from `GET /get-network-info` first (`DEBT`/`BILL_FACTORING` repayments use the dashboard). On Protocol V1, approve the payment token to `tokenAddress` from `GET /get-tokenizer-info`. Wait for the approval confirmation before preparing this transaction.\n\nNote: the request URL is always `/prepare-transactions`; this variant is selected by the `method` field in the body.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"method\": \"dividendDistribution\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b8D4C9db96c4b4d8b\",\n  \"chainId\": \"aa36a7\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"amount\": \"1000\"\n}",
+              "raw": "{\n  \"method\": \"dividendDistribution\",\n  \"signerAddress\": \"0x742d35Cc6634C0532925a3b844Bc454e4438f44e\",\n  \"chainId\": \"aa36a7\",\n  \"tokenSymbol\": \"EXMPL\",\n  \"amount\": \"1000\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -738,7 +747,7 @@
                 }
               ]
             },
-            "description": "Get Tokenizer Information\n\n**Description:** Retrieves information about the tokenizer of a specific token. For payment-token approval before `dividendDistribution`, use `tokenAddress` as `spenderAddress`; `paymentTokenAddress` is the ERC-20 being approved and `escrowAddress` is not the spender.\n\n**Headers:**\n\n- `x-api-key`: `YOUR_API_KEY`\n\n**Query Parameters:**\n\n- `tokenSymbol` (string): The symbol of the token."
+            "description": "Get Tokenizer Information\n\n**Description:** Retrieves information about the tokenizer of a specific token. For payment-token approval before `dividendDistribution`, use `paymentHandlerAddress` from `GET /get-network-info` on Protocol V2, or `tokenAddress` from this endpoint on Protocol V1.\n\n**Headers:**\n\n- `x-api-key`: `YOUR_API_KEY`\n\n**Query Parameters:**\n\n- `tokenSymbol` (string): The symbol of the token."
           },
           "response": []
         },
@@ -1056,7 +1065,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{investorEmail}}\",\n  \"needKyc\": true\n}",
+              "raw": "{\n  \"email\": \"{{investorEmail}}\",\n  \"needKyc\": true,\n  \"tokenSymbol\": \"{{tokenSymbol}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1072,7 +1081,7 @@
                 "create-kyc-link"
               ]
             },
-            "description": "Create or reuse an investor and return a Sumsub verification link. API key required. This request can create an investor record and send an invitation email; treat the returned URL as sensitive."
+            "description": "Create or reuse an investor and return a Sumsub verification link (or direct approval with `url: null` in Sandbox when `needKyc` is `true`). API key required. Brickken does not send an invitation email (`invitationSent` is `false`); treat any returned `url` and `temporaryPassword` as sensitive."
           },
           "response": []
         }

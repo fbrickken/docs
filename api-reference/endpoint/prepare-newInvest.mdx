@@ -18,8 +18,8 @@ investor and it does **not** return an `approve` transaction. Everything below m
 before you call it.
 
 <Steps>
-  <Step title="The investor exists, with a wallet address">
-    Create the investor with [`whitelist`](/api-reference/endpoint/prepare-whitelist) or
+  <Step title="The investor exists, is linked to one of your tokens, and has a wallet address">
+    The investor must already be linked to one of your company's tokens (holding it, whitelisted on it, or invited to it) and have a registered wallet address. Create or link the investor with [`whitelist`](/api-reference/endpoint/prepare-whitelist) or
     [`create-kyc-link`](/api-reference/endpoint/create-kyc-link), passing the wallet address. Verify
     with `GET /get-investor-info`: a null `walletAddress` fails the call.
 
@@ -28,7 +28,8 @@ before you call it.
   </Step>
   <Step title="The investor's wallet is whitelisted for this token">
     Confirm with `GET /get-whitelist-status?tokenSymbol=…&address=…`. Whitelisting is per token, and
-    the whitelist transaction must be signed, sent, and confirmed — preparing it is not enough.
+    the whitelist transaction must be signed, sent, and confirmed — preparing it is not enough. On
+    Protocol V2, the wallet must be enabled for both sending and receiving.
   </Step>
   <Step title="KYC is approved, or not required">
     `GET /get-investor-info` → `complianceStatus` must be `APPROVED` or `NOT_REQUIRED`. In Sandbox,
@@ -36,10 +37,10 @@ before you call it.
     [`create-kyc-link`](/api-reference/endpoint/create-kyc-link) with the default `needKyc: true` and
     it reads `APPROVED` straight away.
   </Step>
-  <Step title="The investor approved this offering's escrow">
-    Use [`approve`](/api-reference/endpoint/prepare-approve) with the offering's `escrowAddress` as
-    `spenderAddress`. Allowances are per spender: approving one offering's escrow grants nothing to
-    another's.
+  <Step title="The investor approved the escrow spender">
+    Use [`approve`](/api-reference/endpoint/prepare-approve) before investing:
+    - **Protocol V2**: set `spenderAddress` to the network's `universalEscrowAddress` from [`GET /get-network-info`](/api-reference/endpoint/get-network-info). The API checks this allowance at prepare time and fails immediately with `Insufficient payment token allowance. Prepare and confirm the approval before investing.` if it is missing.
+    - **Protocol V1**: set `spenderAddress` to this offering's `escrowAddress` from [`GET /get-tokenizer-info`](/api-reference/endpoint/get-tokenizer-info). Allowances are per spender, so approving one V1 offering's escrow grants nothing to another's.
   </Step>
   <Step title="The investor holds enough payment token">
     An allowance is a permission, not a balance. Both must cover the investment amount.
@@ -49,15 +50,17 @@ before you call it.
   </Step>
 </Steps>
 
-The amount must also sit within the offering's `minInvestment` and `maxInvestment`.
+The amount must sit within the offering's `minInvestment` and `maxInvestment`. On **Protocol V2**:
+- The minimum ticket (`minInvestment`) is waived when the remaining offering capacity is smaller than `minInvestment`.
+- If `investmentAmount` exceeds what remains in the offering, the transaction is accepted and `UniversalEscrow` pulls only the remaining amount.
 
 <SandboxNeedKyc />
 
 ## How failures surface
 
-The whitelist, the allowance, and the balance are enforced by the contract, not by an API
-precondition check — they are caught when the API simulates the transaction. So they come back as
-**contract reverts**, not as friendly messages:
+On **Protocol V2**, the API performs preflight checks for the `universalEscrowAddress` allowance (returning `400 Insufficient payment token allowance. Prepare and confirm the approval before investing.`) and simulates the transaction with decoded revert reasons.
+
+On **Protocol V1**, the whitelist, allowance, and balance are enforced by the contract during simulation and come back as **contract reverts**:
 
 | Revert | Meaning |
 | --- | --- |

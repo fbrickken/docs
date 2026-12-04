@@ -12,6 +12,8 @@ Retrieves the status of a transaction submitted through `/send-transactions`.
 
 At least one of `hash` or `txId` is required. Do not include `--data` in the request, because this endpoint only accepts `GET`.
 
+Querying a transaction that belongs to a different API key returns **400** `Transaction not found`.
+
 ## Example
 
 ```bash

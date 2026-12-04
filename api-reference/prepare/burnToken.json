@@ -29,7 +29,7 @@
       "post": {
         "operationId": "prepare_burnToken",
         "summary": "Prepare a token burn",
-        "description": "Prepares the unsigned transaction that burns tokens from the signer balance.",
+        "description": "Prepares the unsigned transaction that burns tokens from the signer balance. Not available for Protocol V2 tokens through the API yet: V2 returns `403 V2 burnToken requires BURNER_ROLE on the signer wallet` (and `400` for V2 ERC-20 `STABLECOIN`).",
         "security": [
           {
             "apiKeyAuth": []
@@ -207,6 +207,12 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Insufficient signer token balance or unsupported V2 ERC-20 `STABLECOIN` burn."
+          },
+          "403": {
+            "description": "Protocol V2 token burn requires `BURNER_ROLE` on the signer wallet (`V2 burnToken requires BURNER_ROLE on the signer wallet`)."
           }
         }
       }

@@ -11,6 +11,10 @@ Prepares unsigned transactions for whitelisting or blacklisting users. Use `POST
 
 Whitelisting is an on-chain, per-token permission. A wallet must be whitelisted before it can hold or receive that token, which makes this the standalone step to run before a transfer, a resale, or an investment — no minting required.
 
+<Note>
+  **Protocol V2:** Whitelisting batches all entries into a single `multicall` on the ERC-7943 token that enables both **sending and receiving** for each address. The signing wallet must hold `WHITELIST_ROLE` on the token (otherwise the prepare returns **403** `Signer <address> does not have WHITELIST_ROLE on token <address>`). The API derives `tokenizerEmail` and `signerAddress` from your API key and enforces token ownership (`403` otherwise).
+</Note>
+
 ## Fields
 
 `tokenSymbol`, `signerAddress` (the tokenizer wallet), and `userToWhitelist` are required. Each entry

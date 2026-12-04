@@ -51,15 +51,15 @@ If a file opens in the browser instead of downloading, right-click the card and 
 
 ## Authentication
 
-Business endpoints are authenticated with an API key in the `x-api-key` header, and your `signerAddress` must be whitelisted before writes are accepted.
+Business endpoints are authenticated with an API key in the `x-api-key` header. For `newSto`, `whitelist`, `dividendDistribution`, and `closeOffer`, the API derives `tokenizerEmail` and `signerAddress` from your API key and requires token ownership. See [Protocol V2](/api-reference/guides/protocol-v2) for V2 creation fees, offering rules, and spenders.
 
 <Card title="Request an API key" icon="envelope" href="/get-started/request-api-key">
-  The form sends a complete request — key and signer whitelist — to `tech@brickken.com`.
+  The form sends a complete API key request to `tech@brickken.com`.
 </Card>
 
 Agentic (x402) endpoints alternatively accept a per-call payment via the `X-Payment` header. See [Authentication](/get-started/authentication) for the full credential matrix.
 
-The **Agent Getters** folder defaults to API-key authentication and includes disabled `X-Payment` headers for manual x402 retries. The **KYC** folder always requires the API key; creating a link can create an investor and send an invitation email.
+The **Agent Getters** folder defaults to API-key authentication and includes disabled `X-Payment` headers for manual x402 retries. The **KYC** folder always requires the API key; creating a link can create an investor account and return a `temporaryPassword` (Brickken does not send an invitation email; `invitationSent` is `false`, and Sandbox with `needKyc: true` approves KYC directly with `url: null`).
 
 ### Faucet UUID lifecycle
 

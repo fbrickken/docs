@@ -3,13 +3,13 @@ title: 'Namespaces'
 description: 'Every SDK method, mapped to the backend method or endpoint it reaches.'
 ---
 
-One client exposes nine namespaces. Writes take `(input, options?)` and return a [`WriteResult`](/sdk/quickstart#reading-the-result); reads take a query object and return the API's payload.
+One client exposes ten namespaces. Writes take `(input, options?)` and return a [`WriteResult`](/sdk/quickstart#reading-the-result); reads take a query object and return the API's payload.
 
 ```ts
 const bkn = new Brickken({ env: 'sandbox', apiKey })
 
-bkn.tokenization   bkn.sto      bkn.faucet    bkn.agent     bkn.agentToken
-bkn.rams           bkn.tx       bkn.network   bkn.discovery
+bkn.tokenization   bkn.sto      bkn.kyc       bkn.faucet    bkn.agent
+bkn.agentToken     bkn.rams     bkn.tx        bkn.network   bkn.discovery
 ```
 
 ## `tokenization`
@@ -21,18 +21,22 @@ Tokenization and security-token operations, plus the reads scoped to a token. **
 | `create(input, options?)` | `newTokenization` |
 | `mint(input, options?)` | `mintToken` |
 | `whitelist(input, options?)` | `whitelist` |
-| `burn(input, options?)` | `burnToken` |
+| `burn(input, options?)` | `burnToken` *(V1 only; V2 returns `403 BURNER_ROLE`)* |
 | `transfer(input, options?)` | `transferTo` |
 | `transferFrom(input, options?)` | `transferFrom` |
 | `approve(input, options?)` | `approve` |
-| `distributeDividend(input, options?)` | `dividendDistribution` |
+| `distributeDividend(input, options?)` | `dividendDistribution` *(V2 `STO7943` only)* |
 | `patchDocs(form)` | `PATCH /patch-token-docs` |
-| `info(query)` | `GET /get-token-info` |
+| `info(query)` | `GET /get-token-info` *(pass `chainId` whenever `tokenSymbol` is set; omit both to list all tokens)* |
 | `tokenizer(query)` | `GET /get-tokenizer-info` |
 | `allowance(query)` | `GET /get-allowance` |
 | `whitelistStatus(query)` | `GET /get-whitelist-status` |
 | `balanceAndWhitelist(query)` | `GET /get-balance-whitelist` |
 | `dividend(query)` | `GET /get-dividend-distribution` |
+
+<Note>
+  **Protocol V2 notes:** `tokenization.burn()` returns **403** (`V2 burnToken requires BURNER_ROLE on the signer wallet`) on V2 tokens (and **400** on V2 `STABLECOIN`). `tokenization.info()` requires `chainId` whenever `tokenSymbol` is supplied (`400 chainId is required when tokenSymbol is provided`). See [Protocol V2](/api-reference/guides/protocol-v2).
+</Note>
 
 ## `sto`
 
@@ -40,8 +44,8 @@ Security Token Offerings: the lifecycle, plus the reads scoped to an offering. *
 
 | Method | Backend |
 | --- | --- |
-| `create(input, options?)` | `newSto` |
-| `invest(input, options?)` | `newInvest` |
+| `create(input, options?)` | `newSto` *(V2 staged flow; requires Subscription Agreement + By-laws)* |
+| `invest(input, options?)` | `newInvest` *(requires prior `approve` to `universalEscrowAddress` on V2)* |
 | `claim(input, options?)` | `claimTokens` |
 | `close(input, options?)` | `closeOffer` |
 | `list(query)` | `GET /get-stos` |
@@ -49,6 +53,16 @@ Security Token Offerings: the lifecycle, plus the reads scoped to an offering. *
 | `balance(query)` | `GET /get-sto-balance` |
 | `investments(query)` | `GET /get-investments-by-sto-id` |
 | `investor(query)` | `GET /get-investor-info` |
+
+## `kyc`
+
+Investor onboarding and KYC link creation. **API key required.**
+
+| Method | Backend |
+| --- | --- |
+| `createLink({ email, needKyc?, walletAddress?, tokenSymbol? })` | `POST /create-kyc-link` |
+
+Brickken never emails the investor (`invitationSent: false`) and returns a one-time `temporaryPassword` when provisioning a new login. In Sandbox with `needKyc: true`, KYC is approved directly (`url: null`). See [Create KYC Link](/api-reference/endpoint/create-kyc-link).
 
 ## `faucet`
 
@@ -169,7 +183,7 @@ An unknown method name passes through with only `chainId` normalized. A known on
 
 | Method | Backend | Credential |
 | --- | --- | --- |
-| `network.info(query)` | `GET /get-network-info` | None required |
+| `network.info(query)` | `GET /get-network-info` | **API key required** — returns `universalEscrowAddress` and `paymentHandlerAddress` (non-null when Protocol V2 is active) |
 | `discovery.x402()` | `GET /.well-known/x402` | Public |
 | `discovery.openapi()` | `GET /openapi.json` | Public |
 

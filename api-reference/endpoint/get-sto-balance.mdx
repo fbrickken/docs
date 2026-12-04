@@ -5,7 +5,7 @@ openapi: 'GET /get-sto-balance'
 
 Reads one offering together with how much it has raised and how much is still available.
 
-Before an offering opens, its status is `SCHEDULED`.
+Before an offering opens, its status is `SCHEDULED`. If no matching offering exists, the endpoint returns **404** `Sto not found`. If your API key does not own the token symbol, it returns **403** `API key does not own token symbol "<SYMBOL>" (or it does not exist).`.
 
 ## Query Parameters
 

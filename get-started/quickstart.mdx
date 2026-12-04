@@ -8,20 +8,21 @@ Five first calls, one per surface. All of them run against **sandbox** — nothi
 
 <Tabs>
   <Tab title="REST — with an API key">
-    Start with a read that needs no key at all, to confirm you can reach the API:
+    Start by reading live network contracts (including Protocol V2 `universalEscrowAddress` and `paymentHandlerAddress`):
 
     ```bash
-    curl 'https://api.sandbox.brickken.com/get-network-info?chainId=11155111'
-    ```
-
-    Then a read that does need one:
-
-    ```bash
-    curl 'https://api.sandbox.brickken.com/get-token-info?tokenSymbol=EXMPL' \
+    curl 'https://api.sandbox.brickken.com/get-network-info?chainId=11155111' \
       --header 'x-api-key: YOUR_BRICKKEN_API_KEY'
     ```
 
-    Now prepare a write. This returns unsigned transactions and a `txId` — nothing is on-chain yet:
+    Then list your tokens (or pass both `tokenSymbol` and `chainId` to read one asset):
+
+    ```bash
+    curl 'https://api.sandbox.brickken.com/get-token-info?tokenSymbol=EXMPL&chainId=11155111' \
+      --header 'x-api-key: YOUR_BRICKKEN_API_KEY'
+    ```
+
+    Now prepare a write. On Protocol V2 (active on Sepolia in Sandbox), `newTokenization` returns `txId`, a **single unsigned transaction object** in `transactions` (normalize to an array before signing), and creation-fee details (`info.factoryAddress`, `info.feeToken`, `info.feeAmount`) — nothing is on-chain yet:
 
     ```bash
     curl --request POST 'https://api.sandbox.brickken.com/prepare-transactions' \
@@ -31,7 +32,7 @@ Five first calls, one per surface. All of them run against **sandbox** — nothi
         "chainId": "11155111",
         "method": "newTokenization",
         "tokenizerEmail": "issuer@example.com",
-        "signerAddress": "0xYourWhitelistedWallet",
+        "signerAddress": "0xYourTokenizerWallet",
         "name": "Example Asset",
         "tokenSymbol": "EXMPL",
         "tokenType": "RWA_TOKEN",
@@ -40,7 +41,7 @@ Five first calls, one per surface. All of them run against **sandbox** — nothi
       }'
     ```
 
-    Sign each returned transaction with the wallet matching `signerAddress`, then send:
+    Ensure the signer wallet holds native gas and has approved `info.feeToken` to `info.factoryAddress` for at least `info.feeAmount`. Sign the returned transaction with the wallet matching `signerAddress`, then send:
 
     ```bash
     curl --request POST 'https://api.sandbox.brickken.com/send-transactions' \
@@ -55,19 +56,20 @@ Five first calls, one per surface. All of them run against **sandbox** — nothi
     Poll `GET /get-transaction-status` until it confirms.
 
     <Note>
-    `signerAddress` must be whitelisted by Brickken first. Ask for it when you [request your key](/get-started/request-api-key).
+    An API key does **not** require a separately whitelisted factory signer. See [Protocol V2](/api-reference/guides/protocol-v2) for fee approval, staged offerings, and method details.
     </Note>
   </Tab>
 
   <Tab title="Agentic API — with a wallet">
-    The x402 facade prepares a relayed operation without a credential. Try it right now:
+    Direct REST calls use `client-signed` (default) or `client-broadcast` execution. Prepare an agent registration on Base Sepolia (without an API key, the API responds `402 Payment Required` with a `PAYMENT-REQUIRED` header — sign the x402 payment locally and retry with `X-PAYMENT`):
 
     ```bash
-    curl --request POST 'https://api.sandbox.brickken.com/x402/agent/register' \
+    curl --request POST 'https://api.sandbox.brickken.com/prepare-transactions' \
       --header 'Content-Type: application/json' \
       --data '{
+        "method": "agentRegister",
         "chainId": "84532",
-        "executionMode": "brickken-relayed",
+        "signerAddress": "0xYourAgentWallet",
         "name": "Research Agent",
         "description": "Autonomous research agent",
         "image": "https://example.com/agent.png",
@@ -85,19 +87,15 @@ Five first calls, one per surface. All of them run against **sandbox** — nothi
       }'
     ```
 
-    The response carries `txId`, one prepared `transactions` entry, and an `x402Requirements` preview of what the send will cost.
-
-    Send it. The first attempt is meant to fail:
+    Sign the prepared transaction with your wallet, then submit `{ txId, signedTransactions }` to `POST /send-transactions` (completing the second x402 handshake if paying per call):
 
     ```bash
     curl -i --request POST 'https://api.sandbox.brickken.com/send-transactions' \
       --header 'Content-Type: application/json' \
-      --data '{ "txId": "0xPreparedTransactionId", "transactions": [ { "to": "0xRegistry", "data": "0x...", "value": "0x0" } ] }'
+      --data '{ "txId": "0xPreparedTransactionId", "signedTransactions": ["0xSignedRawTransaction"] }'
     ```
 
-    You get `402 Payment Required` with a `PAYMENT-REQUIRED` header. Sign that payment locally with your funded wallet and retry with `X-PAYMENT`. Brickken's relayer then signs, pays the gas, and broadcasts.
-
-    Fund the wallet with Base Sepolia USDC first — the exact asset and amount are in the header.
+    Fund the wallet with Base Sepolia USDC (for x402) and Base Sepolia ETH (for gas). Want Brickken to relay and pay gas instead? See [Base MCP](/mcp/base-mcp).
   </Tab>
 
   <Tab title="SDK">
@@ -112,11 +110,11 @@ Five first calls, one per surface. All of them run against **sandbox** — nothi
 
     const bkn = new Brickken({ env: 'sandbox', apiKey: process.env.BRICKKEN_API_KEY })
 
-    const token = await bkn.tokenization.info({ tokenSymbol: 'EXMPL' })
+    const token = await bkn.tokenization.info({ tokenSymbol: 'EXMPL', chainId: '11155111' })
     const offerings = await bkn.sto.list({ tokenSymbol: 'EXMPL' })
     ```
 
-    Or an agentic write with a wallet and no API key. Preparing is free in relayed mode; `execute: true` also pays and sends:
+    Or an agentic write with a wallet and no API key (`client-signed` default; `execute: true` signs, pays x402, and sends):
 
     ```ts
     import { Brickken } from 'brickken-sdk'
@@ -157,16 +155,16 @@ Five first calls, one per surface. All of them run against **sandbox** — nothi
     export BRICKKEN_RPC_URL="https://sepolia.base.org"
     ```
 
-    Prepare only — free in relayed mode, nothing sent:
+    Prepare only (`client-signed` default, nothing broadcast):
 
     ```bash
-    brickken create-token --chain 84532 --execution-mode brickken-relayed --name "Research Agent Token" --symbol RAGT
+    brickken create-token --chain 84532 --name "Research Agent Token" --symbol RAGT
     ```
 
-    Add `--execute` to prepare, pay the x402 charge, and broadcast in one step:
+    Add `--execute` to prepare, sign locally, pay the x402 charge, and broadcast in one step:
 
     ```bash
-    brickken create-token --chain 84532 --execution-mode brickken-relayed --name "Research Agent Token" --symbol RAGT --execute --json
+    brickken create-token --chain 84532 --name "Research Agent Token" --symbol RAGT --execute --json
     ```
 
     <Note>

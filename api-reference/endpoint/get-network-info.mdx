@@ -3,12 +3,13 @@ title: 'Get Network Information'
 openapi: 'GET /get-network-info'
 ---
 
-Reads the chain metadata and the Brickken contract addresses deployed on a network. This endpoint does not
-require a token symbol, so it works before you have created any asset.
+Reads the chain metadata and the Brickken contract addresses deployed on a network. This endpoint **requires `x-api-key`**, and does not require a token symbol, so it works before you have created any asset.
+
+Use this endpoint as the live source of truth for whether **Protocol V2** is active on a chain: `universalEscrowAddress` and `paymentHandlerAddress` are non-null when Protocol V2 is active on `chainId`, and `null` otherwise.
 
 ## Query Parameters
 
-- `chainId` (required): Blockchain network ID. Decimal (`11155111`) and hexadecimal (`0xaa36a7`) forms are both accepted.
+- `chainId` (required): Blockchain network ID. Decimal (`11155111`) and hexadecimal (`0xaa36a7` / `aa36a7`) forms are both accepted.
 
 ## Example
 
@@ -27,9 +28,14 @@ curl --request GET \
   "factoryAddress": "0x1111111111111111111111111111111111111111",
   "BKNAddress": "0x2222222222222222222222222222222222222222",
   "USDTAddress": "0x3333333333333333333333333333333333333333",
-  "USDCAddress": "0x4444444444444444444444444444444444444444"
+  "USDCAddress": "0x4444444444444444444444444444444444444444",
+  "universalEscrowAddress": "0x5555555555555555555555555555555555555555",
+  "paymentHandlerAddress": "0x6666666666666666666666666666666666666666"
 }
 ```
 
-`factoryAddress`, `BKNAddress`, `USDTAddress`, and `USDCAddress` are `null` when the corresponding contract is
-not configured on that network.
+Contract address fields (`factoryAddress`, `BKNAddress`, `USDTAddress`, `USDCAddress`, `universalEscrowAddress`, and `paymentHandlerAddress`) are `null` when the corresponding contract is not configured on that network. On Protocol V2 networks:
+
+- Approve `feeToken` to `factoryAddress` for `newTokenization` creation fees.
+- Approve the offering's payment token to `universalEscrowAddress` before `newInvest`.
+- Approve the dividend payment token to `paymentHandlerAddress` before `dividendDistribution`.

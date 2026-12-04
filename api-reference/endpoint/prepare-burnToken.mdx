@@ -13,9 +13,9 @@ Burning reduces the token's current `totalSupply`. It does not reduce the config
 <Warning>
   **Protocol V2 tokens cannot be burned through the API yet.** A V2 token only lets a wallet that holds
   `BURNER_ROLE` burn, and issuer wallets do not hold that role, so this method answers **403**
-  `V2 burnToken requires BURNER_ROLE on the signer wallet` for a V2 token, before estimating any gas.
-  Every new token is a V2 token: see [Protocol V2](/api-reference/guides/protocol-v2). The rest of this
-  page applies to V1 tokens.
+  `V2 burnToken requires BURNER_ROLE on the signer wallet` for a V2 token before estimating any gas
+  (and **400** for a V2 ERC-20 `STABLECOIN`). Every new token is a V2 token: see
+  [Protocol V2](/api-reference/guides/protocol-v2). The rest of this page applies to V1 tokens.
 </Warning>
 
 ## The signer's balance is what burns

@@ -29,7 +29,7 @@
       "post": {
         "operationId": "prepare_whitelist",
         "summary": "Prepare a whitelist update",
-        "description": "Prepares the unsigned transaction that whitelists or blacklists investor wallets for a token.",
+        "description": "Prepares the unsigned transaction that whitelists or blacklists investor wallets for a token. On Protocol V2, batches updates in a single `multicall` enabling both send and receive, requires `WHITELIST_ROLE` (`403`), and derives `tokenizerEmail`/`signerAddress` from your API key.",
         "security": [
           {
             "apiKeyAuth": []
@@ -101,6 +101,11 @@
                           "type": "boolean",
                           "description": "Required. `true` to whitelist, `false` to blacklist.",
                           "example": true
+                        },
+                        "needKyc": {
+                          "type": "boolean",
+                          "description": "Optional. Defaults to `true`. Setting `false` creates the investor with no KYC requirement (`NOT_REQUIRED`) and is accepted in Sandbox only.",
+                          "example": false
                         }
                       }
                     },
@@ -275,6 +280,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "API key does not own the token symbol, or on Protocol V2 the signer wallet lacks `WHITELIST_ROLE` on the token."
           }
         }
       }

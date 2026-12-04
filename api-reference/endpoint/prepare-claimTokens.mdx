@@ -20,6 +20,10 @@ The prepared transaction is signed and sent by the investor.
   works once the offering's `endDate` has passed.
 </Warning>
 
+<Note>
+  **Protocol V2:** If a matching `closeOffer` transaction is still settling on chain, `claimTokens` returns HTTP **202** with `transactions: null`, `txId: null`, and `nextAction: "wait-and-retry"`. Wait briefly and repeat the same call.
+</Note>
+
 ## What you get back
 
 The same call does one of two things, decided at finalization:
@@ -53,7 +57,7 @@ full lifecycle:
 
 ## Notes
 
-- The investor must have participated in the offering.
+- The investor must already be linked to one of your tokens (holding, whitelisted, or invited) and have participated in the offering.
 - Each investor can only claim once.
 
 <NextSignAndSend />

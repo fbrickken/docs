@@ -14,6 +14,10 @@ Wait for the tokenization to succeed before preparing the STO, and use the exact
 
 All of the following are required: `method`, `chainId`, `signerAddress`, `tokenizerEmail`, `tokenSymbol`, `offeringName`, `tokenAmount`, `acceptedCoin`, `startDate`, `endDate`, `minRaiseUSD`, `maxRaiseUSD`, `minInvestment`, `maxInvestment`.
 
+<Note>
+  For `newSto`, the API derives `tokenizerEmail` and `signerAddress` from your API key and checks that your company owns `tokenSymbol`. Calling `newSto` on a symbol owned by another company (or not yet confirmed) returns **403** `API key does not own token symbol "<SYMBOL>" (or it does not exist).`
+</Note>
+
 Three field names are commonly guessed and are **not** accepted:
 
 | Not accepted | Use instead |
@@ -52,9 +56,9 @@ reaches it can deliver tokens, and one that does not enters rollback and refunds
 ## Timing
 
 <Warning>
-  Send `startDate` and `endDate` as explicit UTC, with a `Z` suffix — `2026-09-01T00:00:00Z` — or as
+  Send `startDate` and `endDate` as explicit UTC, with a `Z` suffix — `2027-01-15T12:00:00Z` — or as
   a unix timestamp. A timestamp with no offset is read as UTC by the server, so a local-time value
-  such as `2026-09-01T14:00:00` schedules the offering at a different moment than you intended. Every
+  such as `2027-01-15T14:00:00` schedules the offering at a different moment than you intended. Every
   `newInvest` in that gap reverts with `IssuanceNotStarted`.
 </Warning>
 

@@ -15,19 +15,19 @@ Everything below is a real endpoint today. Where a client cannot reach a capabil
 
 ## Tokenize and operate a real-world asset
 
-The Dapp API's core loop. Every write follows the same shape: **prepare** an unsigned transaction, **sign** it with your whitelisted wallet, **send** it.
+The Dapp API's core loop. Every write follows the same shape: **prepare** an unsigned transaction, **sign** it with your wallet, **send** it. New tokens on V2-enabled networks (including Sepolia in Sandbox) use [Protocol V2](/api-reference/guides/protocol-v2).
 
 | Capability | Method | HTTP | SDK | MCP | CLI |
 | --- | --- | :---: | :---: | :---: | :---: |
-| Create a tokenized asset | `newTokenization` | Yes | Yes | Yes | Yes |
+| Create a tokenized asset (V2 charges a creation fee; rejects `preMints`/`initialHolders`) | `newTokenization` | Yes | Yes | Yes | Yes |
 | Mint tokens | `mintToken` | Yes | Yes | Yes | Yes |
-| Burn tokens | `burnToken` | Yes | Yes | Yes | Yes |
+| Burn tokens *(V1 only; V2 returns `403 BURNER_ROLE`)* | `burnToken` | Yes | Yes | Yes | Yes |
 | Whitelist or remove an investor | `whitelist` | Yes | Yes | Yes | Yes |
-| Transfer tokens | `transferTo` | Yes | Yes | Yes | Yes |
-| Transfer through an allowance | `transferFrom` | Yes | Yes | Yes | Yes |
-| Approve an allowance | `approve` | Yes | Yes | Yes | Yes |
-| Distribute dividends | `dividendDistribution` | Yes | Yes | Yes | Yes |
-| Update token documents and branding | `PATCH /patch-token-docs` | Yes | Yes | Yes | No |
+| Transfer tokens *(V2 checks sender + recipient whitelists)* | `transferTo` | Yes | Yes | Yes | Yes |
+| Transfer through an allowance *(V2 checks sender + recipient whitelists)* | `transferFrom` | Yes | Yes | Yes | Yes |
+| Approve an allowance *(check V2 vs V1 spenders)* | `approve` | Yes | Yes | Yes | Yes |
+| Distribute dividends *(V2 `STO7943` only; `DTO7943` repayments are in the dashboard)* | `dividendDistribution` | Yes | Yes | Yes | Yes |
+| Update token documents and branding *(Subscription Agreement + By-laws required for V2 `newSto`)* | `PATCH /patch-token-docs` | Yes | Yes | Yes | No |
 
 ## Run a Security Token Offering
 
@@ -123,11 +123,13 @@ RAMS (ERC-8226) lets a principal grant an agent a **compliance-gated, value-capp
 
 Being explicit about the edges saves you an afternoon:
 
+- **Burning Protocol V2 tokens via API is not available yet.** V2 `burnToken` returns `403 V2 burnToken requires BURNER_ROLE on the signer wallet` (and `400` for V2 `STABLECOIN`).
+- **Initiating Protocol V2 `DEBT` / `BILL_FACTORING` (`DTO7943`) repayments via API is not available yet.** Use the Brickken dashboard; `dividendDistribution` on V2 supports `STO7943` assets only.
+- **Protocol V2 freezing, forced transfers, and role management remain in the dashboard.** See [Protocol V2](/api-reference/guides/protocol-v2#not-available-through-the-api-yet).
 - **The CLI does not provide multipart file uploads.** Use the REST API for `/patch-token-docs`; Dapp transaction methods and JSON reads are supported through the CLI with an API key.
-- **`brickken-relayed` sends cannot be paid with an API key.** Brickken pays the gas, so the x402 payment is mandatory.
+- **`brickken-relayed` execution is only available via the Base MCP x402 path** ([Base MCP](/mcp/base-mcp)). Direct REST, SDK, CLI, and standard Brickken MCP integrations use `client-signed` (default) or `client-broadcast`.
 - **RAMS runs on Ethereum Sepolia only** at launch, on both sandbox and production.
 - **The MCP packages are not published to npm.** Use the hosted server at `https://mcp.brickken.com/mcp`.
-- **Six of the ten RAMS writes cannot be relayed.** Only grant, revoke, extend, and set-operator support `brickken-relayed`, and only with a principal EIP-712 signature; the rest check `msg.sender` against a role.
 
 <CardGroup cols={2}>
   <Card title="Choose your surface" icon="diagram-project" href="/get-started/choose-your-surface">

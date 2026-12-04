@@ -43,8 +43,11 @@ import NetworksDapp from '/snippets/networks-dapp.mdx';
 
 <NetworksDapp />
 
-Sandbox assets in this guide use Ethereum Sepolia (`11155111` / `aa36a7`). Every wallet that signs
-a transaction needs Sepolia ETH for gas, from any public Sepolia faucet.
+Sandbox assets in this guide use Ethereum Sepolia (`11155111` / `aa36a7`), where **Protocol V2** is active. Every wallet that signs a transaction needs Sepolia ETH for gas, from any public Sepolia faucet.
+
+<Note>
+  **Protocol V2 creation fee:** On Protocol V2 networks (including Sepolia in Sandbox), `newTokenization` returns `info.factoryAddress`, `info.feeToken`, and `info.feeAmount`. Make sure the signer wallet holds enough `feeToken` (for example, test BKN from the [BKN Faucet](/api-reference/endpoint/bkn-faucet)) and approves `factoryAddress` for at least `feeAmount` before broadcasting. See [Protocol V2](/api-reference/guides/protocol-v2).
+</Note>
 
 ## Payment tokens
 
@@ -156,8 +159,8 @@ Call [`create-kyc-link`](/api-reference/endpoint/create-kyc-link) with the defau
 In Sandbox the call approves the investor's KYC on the spot instead of returning a Sumsub link:
 
 - `url` is `null`, because there is no verification to complete.
-- [`get-investor-info`](/api-reference/endpoint/get-investors-info) reads `complianceStatus: APPROVED`,
-  with `kycStatus: COMPLETED` and `kycResult: GREEN`.
+- [`get-investor-info`](/api-reference/endpoint/get-investors-info) reads `complianceStatus: "APPROVED"`,
+  with `kycStatus: "completed"` and `kycResult: "GREEN"`.
 - An investor without names on file is recorded as `Sandbox Investor`, and the KYC records Spain as
   the country. Bear that in mind when you test an offering restricted by region.
 - The approval consumes one KYC credit of the issuer's license, as an approval in production does.
@@ -201,7 +204,10 @@ An email already registered as a tokenizer cannot also be onboarded as an invest
 investors their own email, separate from the account you issue with; otherwise investor lookups
 return `Investor not found`.
 
-<CardGroup cols={2}>
+<CardGroup cols={3}>
+  <Card title="Protocol V2" icon="layer-group" href="/api-reference/guides/protocol-v2">
+    What changes on Protocol V2, V1 vs V2 spenders, and staged offerings.
+  </Card>
   <Card title="Troubleshooting" icon="stethoscope" href="/api-reference/guides/troubleshooting">
     Decode a failed call, from validation errors to raw revert data.
   </Card>

@@ -1,10 +1,13 @@
-| Network | Decimal | Hex |
-| --- | --- | --- |
-| Ethereum mainnet | `1` | `0x1` |
-| Base mainnet | `8453` | `0x2105` |
-| BNB Smart Chain | `56` | `0x38` |
-| Polygon mainnet | `137` | `0x89` |
-| Sepolia testnet | `11155111` | `0xaa36a7` |
-| Polygon Amoy testnet | `80002` | `0x13882` |
+| Network | Decimal | Hex | Protocol V2 |
+| --- | --- | --- | --- |
+| Ethereum mainnet | `1` | `0x1` | Seeded (verify via `get-network-info`) |
+| Ethereum Sepolia testnet | `11155111` | `0xaa36a7` | Active in Sandbox |
+| BNB Smart Chain testnet | `97` | `0x61` | Seeded |
+| ADI Network AB testnet | `99999` | `0x1869f` | Seeded |
+| Taiko Hoodi testnet | `167013` | `0x28c65` | Seeded |
+| Base mainnet | `8453` | `0x2105` | Check `get-network-info` |
+| BNB Smart Chain mainnet | `56` | `0x38` | Check `get-network-info` |
+| Polygon mainnet | `137` | `0x89` | Check `get-network-info` |
+| Polygon Amoy testnet | `80002` | `0x13882` | Check `get-network-info` |
 
-Pass `chainId` as decimal or hex. Client tooling normalizes common values.
+Pass `chainId` as decimal or hex. Client tooling normalizes common values. Always treat [`GET /get-network-info?chainId=<id>`](/api-reference/endpoint/get-network-info) (`universalEscrowAddress` and `paymentHandlerAddress` non-null) as the live source of truth for whether Protocol V2 is active on a given network. For the Agentic API (ERC-8004 / RAMS / x402), use Base Sepolia (`84532` / `0x14a34`) in Sandbox.

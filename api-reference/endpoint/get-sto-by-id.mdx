@@ -7,8 +7,8 @@ description: 'Read one Security Token Offering by its identifier.'
 Requires `x-api-key`. Returns the full record for a single offering — supply, price, dates, status, the escrow
 contract address, and the associated token.
 
-Before the offering opens, its status is `SCHEDULED`.
+Before the offering opens, its status is `SCHEDULED`. If no matching offering exists, the endpoint returns **404** `Sto not found`.
 
-Your key must be the tokenizer of the token behind the offering, or the call returns `Unauthorized token symbol`. See [Authentication](/get-started/authentication).
+Your API key's company must own the token behind the offering, otherwise the call returns **403** `API key does not own token symbol "<SYMBOL>" (or it does not exist).` (or `Unauthorized token symbol`). See [Authentication](/get-started/authentication).
 
 Use [`GET /get-stos`](/api-reference/endpoint/get-stos) to list every offering for a token and discover the IDs.

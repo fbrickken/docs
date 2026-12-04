@@ -38,11 +38,14 @@ x-api-key: YOUR_BRICKKEN_API_KEY
 Two prerequisites before your first write:
 
 1. **You need a key.** [Request one](/get-started/request-api-key) with the email tied to your Brickken account.
-2. **Your `signerAddress` must be whitelisted by Brickken.** A prepare call will not accept an unknown signer. Ask for the whitelist in the same request as the key.
+2. **Use your tokenizer wallet and fund it for gas (and V2 fees).** An API key does **not** require a separately whitelisted factory signer. Your signing wallet needs native gas on the target chain and, on Protocol V2 `newTokenization`, an approved creation-fee allowance (`info.feeToken` -> `info.factoryAddress`).
 
-Your key is also scoped: it can only act on token symbols it tokenized, and each write method has its own credit balance. See [Authentication](/get-started/authentication) for the credential matrix, plans, limits, and error codes.
+Your key is scoped to tokens owned by your company (calling an issuer method on another symbol returns `403 API key does not own token symbol "<SYMBOL>" (or it does not exist).`), and each write method has its own credit balance. See [Authentication](/get-started/authentication) for the credential matrix, plans, limits, and error codes.
 
-<CardGroup cols={2}>
+<CardGroup cols={3}>
+  <Card title="Protocol V2" icon="layer-group" href="/api-reference/guides/protocol-v2">
+    New tokenizations use Protocol V2: fee approval, staged offerings, and method changes.
+  </Card>
   <Card title="Postman Collection" icon="download" href="/api-reference/postman">
     Ready-to-run example requests for every endpoint.
   </Card>
@@ -76,7 +79,7 @@ curl --request POST 'https://api.sandbox.brickken.com/prepare-transactions' \
   }'
 ```
 
-The response includes `txId` and `transactions`. Sign the transaction or transactions locally, then send them:
+The response includes `txId` and `transactions` (a single object on Protocol V2 `newTokenization`, or an array on multi-step methods — normalize to an array before signing). Sign the transaction or transactions locally, then send them:
 
 ```bash
 curl --request POST 'https://api.sandbox.brickken.com/send-transactions' \
@@ -137,7 +140,10 @@ Prepared transactions are on-chain actions. Verify `chainId`, `signerAddress`, t
 
 ## Guides
 
-<CardGroup cols={3}>
+<CardGroup cols={2}>
+  <Card title="Protocol V2" icon="layer-group" href="/api-reference/guides/protocol-v2">
+    What changes on Protocol V2, V1 vs V2 spenders, and staged offerings.
+  </Card>
   <Card title="Tokenize an asset and run an STO" icon="route" href="/api-reference/guides/tokenize-and-run-an-sto">
     The full lifecycle, from tokenization to dividends.
   </Card>
