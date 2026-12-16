@@ -29,7 +29,7 @@
       "post": {
         "operationId": "prepare_closeOffer",
         "summary": "Prepare an STO closure",
-        "description": "Prepares the unsigned transaction that closes an ongoing Security Token Offering. On Protocol V2, finalizes the issuance on `UniversalEscrow` and withdraws raised funds to the signer; calling `closeOffer` on an already-closed offering returns `409 Cannot finalize issuance: IssuanceNotActive`. The API derives `tokenizerEmail` and `signerAddress` from your API key.",
+        "description": "Prepares the unsigned transaction that closes an ongoing Security Token Offering. On Protocol V2, finalizes the issuance on `UniversalEscrow` and withdraws raised funds to the signer; calling `closeOffer` on an already-closed offering returns `409 Cannot finalize issuance: IssuanceNotActive`. On a successful close the escrow collects from the signer the part of the closing fee its own funds do not cover (all of it for an offering raised through off-chain reports), so the signer needs a payment-token allowance to `universalEscrowAddress`; without it the request returns `400`, or the approval itself with `prepareApproval: true`. The API derives `tokenizerEmail` and `signerAddress` from your API key.",
         "security": [
           {
             "apiKeyAuth": []
@@ -78,6 +78,12 @@
                     "type": "string",
                     "description": "Required. Symbol of the token whose ongoing offering is closed.",
                     "example": "EXMPL"
+                  },
+                  "prepareApproval": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Optional. Protocol V2. When the signer's payment-token allowance to `universalEscrowAddress` cannot cover the closing fee, return that approval as the transaction to sign (`info.approvalRequired: true`) instead of failing with `400`. Sign and send it, wait for its confirmation, then prepare `closeOffer` again.",
+                    "example": true
                   }
                 },
                 "example": {
@@ -183,6 +189,45 @@
                           "type": "string",
                           "description": "Email of the investor (when applicable)",
                           "example": "investor@example.com"
+                        },
+                        "operation": {
+                          "type": "string",
+                          "enum": [
+                            "approvePaymentToken",
+                            "finalizeIssuance"
+                          ],
+                          "description": "What the returned transaction does. `approvePaymentToken` is the closing-fee approval; the offering stays open until you prepare and send `finalizeIssuance`.",
+                          "example": "finalizeIssuance"
+                        },
+                        "approvalRequired": {
+                          "type": "boolean",
+                          "description": "Protocol V2: `true` when the returned transaction is the closing-fee approval (only with `prepareApproval: true`).",
+                          "example": false
+                        },
+                        "resetRequired": {
+                          "type": "boolean",
+                          "description": "Protocol V2: `true` when the approval first sets an existing smaller allowance to `0`, because tokens such as USDT reject changing one non-zero allowance to another. The next call approves the fee.",
+                          "example": false
+                        },
+                        "feeShortfall": {
+                          "type": "string",
+                          "description": "Protocol V2: closing fee, in whole payment tokens, that the escrow collects from the signer because its own funds do not cover it. `0.0` when they do or the offering rolls back.",
+                          "example": "3.0"
+                        },
+                        "currentAllowance": {
+                          "type": "string",
+                          "description": "Protocol V2: the signer's current allowance to the escrow, in whole payment tokens.",
+                          "example": "3.0"
+                        },
+                        "requiredAllowance": {
+                          "type": "string",
+                          "description": "Protocol V2: allowance the close needs, in whole payment tokens.",
+                          "example": "3.0"
+                        },
+                        "spenderAddress": {
+                          "type": "string",
+                          "description": "Protocol V2: the escrow (`universalEscrowAddress`) that collects the closing fee.",
+                          "example": "0x3a37568F3c55A7c1e869B282170E591658F8BDfa"
                         }
                       }
                     },
@@ -199,6 +244,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Protocol V2 closing fee not covered: `Insufficient payment token allowance to pay the closing fee of <fee>. Prepare and confirm the approval of <escrow> before closing the offering.` (approve the escrow, or send `prepareApproval: true`) or `Insufficient payment token balance to pay the closing fee of <fee>`. Also returned for validation errors."
           },
           "403": {
             "description": "API key does not own the requested token symbol (or it does not exist)."
