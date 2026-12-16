@@ -658,6 +658,11 @@
                     "default": "client-signed",
                     "description": "Optional execution mode: `client-signed` (default, sign locally and let Brickken broadcast) or `client-broadcast` (sign and broadcast yourself, then reconcile with `{ txId, txHash }`)."
                   },
+                  "prepareApproval": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Optional. `closeOffer` on Protocol V2. When the signer's payment-token allowance to `universalEscrowAddress` cannot cover the closing fee, return that approval as the transaction to sign (`info.approvalRequired: true`) instead of failing with `400`. Prepare `closeOffer` again once the approval is confirmed."
+                  },
                   "tokenizerEmail": {
                     "type": "string",
                     "description": "Optional. Tokenizer email. Required for newTokenization, newSto, and closeOffer.",
@@ -1188,6 +1193,36 @@
                         "paymentTokenSymbol": {
                           "type": "string",
                           "description": "Payment token symbol when applicable (e.g. `newInvest`)."
+                        },
+                        "operation": {
+                          "type": "string",
+                          "enum": ["approvePaymentToken", "finalizeIssuance"],
+                          "description": "`closeOffer`: what the returned transaction does. `approvePaymentToken` is the closing-fee approval returned with `prepareApproval: true`; the offering stays open until you prepare and send `finalizeIssuance`."
+                        },
+                        "approvalRequired": {
+                          "type": "boolean",
+                          "description": "`closeOffer` on Protocol V2: `true` when the returned transaction is the closing-fee approval rather than the close."
+                        },
+                        "resetRequired": {
+                          "type": "boolean",
+                          "description": "`closeOffer` on Protocol V2: `true` when the approval first sets an existing smaller allowance to `0`; the next call approves the fee."
+                        },
+                        "feeShortfall": {
+                          "type": "string",
+                          "description": "`closeOffer` on Protocol V2: closing fee, in whole payment tokens, that the escrow collects from the signer because its own funds do not cover it.",
+                          "example": "3.0"
+                        },
+                        "currentAllowance": {
+                          "type": "string",
+                          "description": "`closeOffer` on Protocol V2: the signer's current allowance to the escrow, in whole payment tokens."
+                        },
+                        "requiredAllowance": {
+                          "type": "string",
+                          "description": "`closeOffer` on Protocol V2: allowance the close needs, in whole payment tokens."
+                        },
+                        "spenderAddress": {
+                          "type": "string",
+                          "description": "`closeOffer` on Protocol V2: the escrow (`universalEscrowAddress`) that collects the closing fee."
                         }
                       }
                     },
@@ -1271,7 +1306,7 @@
             }
           },
           "400": {
-            "description": "Validation error, unsupported V2 parameters (e.g. `preMints`, `initialHolders`, `privateRpcUrl`, missing `debtInterestRate`, `DTO7943` `dividendDistribution`), or insufficient allowance/balance."
+            "description": "Validation error, unsupported V2 parameters (e.g. `preMints`, `initialHolders`, `privateRpcUrl`, missing `debtInterestRate`, `DTO7943` `dividendDistribution`), or insufficient allowance/balance, including the Protocol V2 `closeOffer` closing fee."
           },
           "402": {
             "description": "x402 payment required. The response includes a PAYMENT-REQUIRED header with a base64-encoded x402 payment request."

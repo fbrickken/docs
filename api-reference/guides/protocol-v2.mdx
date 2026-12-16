@@ -251,6 +251,12 @@ Finalizes the issuance on the escrow and withdraws the raised funds to the signe
 already closed answers **409** `Cannot finalize issuance: IssuanceNotActive`. If you already sent a
 close transaction, track its hash instead of preparing a new one.
 
+On success the escrow charges the closing fee on the whole raise, off-chain reports included, and collects
+from the signer whatever its own funds do not cover. The signer needs a payment-token allowance to
+`universalEscrowAddress` for that amount: without it `closeOffer` answers **400** with the fee to approve. Approve
+it with [`approve`](/api-reference/endpoint/prepare-approve), or send `prepareApproval: true` to receive the approval
+as the first transaction. See [the closing fee](/api-reference/endpoint/prepare-closeOffer#the-closing-fee-on-protocol-v2).
+
 ### claimTokens
 
 One claim per investor, prepared and sent like any other transaction. If a matching `closeOffer`

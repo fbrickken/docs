@@ -37,10 +37,52 @@ What finalization does depends on whether the raise reached `minRaiseUSD`, the o
   successful claim, size the soft cap so the offering can actually reach it.
 </Note>
 
+## The closing fee on Protocol V2
+
+When a V2 offering closes successfully, the escrow charges the platform fee on the **whole amount raised,
+including investments reported off-chain**. The fee on the funds the escrow holds is deducted from them before they
+reach the signer. The escrow collects the rest from `signerAddress`, in the offering's payment token. An offering
+raised only through off-chain reports holds no funds, so the whole fee comes from the signer. An offering that ends
+in rollback charges no fee.
+
+Before closing, the signer therefore needs a payment-token balance and an allowance to `universalEscrowAddress`
+(from [`GET /get-network-info`](/api-reference/endpoint/get-network-info)) that cover that part of the fee.
+`closeOffer` checks both and answers **400** when either falls short:
+
+| Response | Fix |
+| --- | --- |
+| `Insufficient payment token allowance to pay the closing fee of <fee>. Prepare and confirm the approval of <escrow> before closing the offering.` | Grant the allowance as described below, then prepare `closeOffer` again. |
+| `Insufficient payment token balance to pay the closing fee of <fee>` | Send at least `<fee>` of the payment token to the signer wallet. |
+
+`<fee>` is in whole tokens, for example `3.0` for 3 USDT, and `<escrow>` is the network's `universalEscrowAddress`.
+
+### Granting the allowance
+
+Prepare the approval yourself, or let `closeOffer` prepare it.
+
+- **With [`approve`](/api-reference/endpoint/prepare-approve).** Set `tokenSymbol` to the offering's payment token,
+  `spenderAddress` to `<escrow>`, `amount` to `<fee>`, and `tokenizerAddress` to `companyWalletAddress`, the wallet
+  that signs `closeOffer`. Sign and send it, wait for its confirmation, then prepare `closeOffer` again.
+- **With `prepareApproval: true`.** Add `"prepareApproval": true` to the `closeOffer` request. While the allowance
+  is short, the returned transaction is the approval, not the close: `info.approvalRequired` is `true`,
+  `info.operation` is `approvePaymentToken`, `info.feeShortfall` is the fee the escrow will collect and
+  `info.spenderAddress` is the escrow. Sign and send it, wait for its confirmation, and call `closeOffer` again with
+  the same body. Once the allowance covers the fee, the response is the close: `info.approvalRequired` is `false`
+  and `info.operation` is `finalizeIssuance`.
+
+If the signer already has a smaller, non-zero allowance, the first approval sets it to `0` (`info.resetRequired: true`)
+because tokens such as USDT reject changing one non-zero allowance to another. The next call approves the fee.
+
+<Warning>
+  With `prepareApproval: true`, a confirmed transaction is not necessarily the close. Check `info.approvalRequired`
+  and prepare again until you receive `finalizeIssuance`: a confirmed approval leaves the offering open. Preparing
+  again before the approval is confirmed returns the approval again.
+</Warning>
+
 ## Notes
 
 - Only the issuer of the offering can close it. The API derives `tokenizerEmail` and `signerAddress` from your API key and enforces token ownership (`403 API key does not own token symbol "<SYMBOL>" (or it does not exist).`).
-- On **Protocol V2**, closing finalizes the issuance on `UniversalEscrow` and withdraws raised funds directly to the signer wallet. Calling `closeOffer` on an already-closed V2 offering returns **409** `Cannot finalize issuance: IssuanceNotActive`.
+- On **Protocol V2**, closing finalizes the issuance on `UniversalEscrow` and withdraws raised funds directly to the signer wallet, net of the [closing fee](#the-closing-fee-on-protocol-v2). Calling `closeOffer` on an already-closed V2 offering returns **409** `Cannot finalize issuance: IssuanceNotActive`.
 - Existing investments remain valid throughout; nothing is lost by waiting for the window to end.
 - Finalization is irreversible once the transaction is confirmed.
 
