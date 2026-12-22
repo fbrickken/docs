@@ -23,18 +23,21 @@ and sign-and-send flow apply to both versions.
   `Tokenization is not available on the requested chain`.
 
 V2 ERC-7943 contracts check sender and recipient whitelists on chain. Privileged actions require an
-on-chain role on the signing wallet. Stablecoins use an ERC-20 contract.
+on-chain role on the signing wallet. `ICO` and `STABLECOIN` use ERC-20 contracts.
 
 | Business `tokenType` you send to `newTokenization` | V2 contract | Decimals |
 | --- | --- | --- |
-| `EQUITY`, `EQUITY_ERIR`, `STO_ERIR`, `FUND`, `RWA_TOKEN`, `PROFIT_SHARING` | `STO7943` (4) | Always 18 |
+| `EQUITY`, `EQUITY_ERIR`, `STO_ERIR`, `FUND`, `RWA_TOKEN`, `PROFIT_SHARING`, `REVENUE_SHARE` | `STO7943` (4) | Always 18 |
 | `DEBT`, `BILL_FACTORING` | `DTO7943` (5) | Always 18 |
-| `ICO` | `ERC7943` (1) | Always 18 |
+| `ICO` | `BASIC_ERC20` (3) | Always 18 |
 | `STABLECOIN` | `ERC20` (0) | As requested |
 
 Send `tokenType: "FUND"` to create a fund. The asset keeps `FUND` as its business type and the factory
-uses contract type `4` (`STO7943`). `REVENUE_SHARE`, numeric contract types, and unknown business
-types return **400** on V2 `newTokenization`.
+uses contract type `4` (`STO7943`). Numeric contract types and unknown business types return **400**
+`tokenType is not supported. Use one of: …`.
+
+`EQUITY_ERIR` and `STO_ERIR` tokens need an approval before most operations. See
+[ERIR tokens](/api-reference/guides/erir).
 
 ## Every prepare is simulated
 
@@ -70,7 +73,8 @@ only when it can both send and receive.
 ### mintToken
 
 Mints are grouped in one `multicall` on the token. When some recipients still need whitelisting, the
-response holds two transactions, the whitelist first and the mint second. Sign and send them in order.
+response holds two transactions, the whitelist first and the mint second. Sign and send them in order. The
+mint has no `gasLimit` in that case: estimate it after the whitelist confirms.
 
 ### approve, transferFrom, transferTo
 
@@ -111,6 +115,7 @@ On V2 the investor buys from the network's `UniversalEscrow`:
 - The investor must approve the payment token to the escrow first. Without that allowance the prepare
   fails with `Insufficient payment token allowance. Prepare and confirm the approval before investing.`
 - The minimum ticket applies, except when the amount left in the offering is smaller than it.
+- The payment token must be the offering's `acceptedCoin`, which is also the default.
 - An investment larger than what is left is accepted, and the escrow takes only the remaining amount.
 
 ### closeOffer
@@ -118,6 +123,9 @@ On V2 the investor buys from the network's `UniversalEscrow`:
 Finalizes the issuance on the escrow and withdraws the raised funds to the signer. An offering that is
 already closed answers **409** `Cannot finalize issuance: IssuanceNotActive`. If you already sent a
 close transaction, track its hash instead of preparing a new one.
+
+When the on-chain funds do not cover the closing fee, the signer must approve the payment token first. See
+[Closing fee on V2](/api-reference/endpoint/prepare-closeOffer#closing-fee-on-v2).
 
 ### claimTokens
 

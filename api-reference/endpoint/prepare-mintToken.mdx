@@ -62,6 +62,12 @@ When at least one recipient still needs whitelisting, the whitelist transaction 
   correctly reports no balance, which looks like an indexing lag but is not one.
 </Warning>
 
+<Note>
+  On V2, the mint that follows a whitelist in the same response has no `gasLimit`, because it cannot be
+  estimated until the whitelist is mined. Wait for the whitelist to confirm, estimate the gas, then sign
+  the mint.
+</Note>
+
 ## Credits
 
 Two independent counters can block a mint:
@@ -77,5 +83,13 @@ None of these have a public reset endpoint. Contact [support@brickken.com](mailt
   The first mint to a new recipient sends both a new-shareholder invitation and a token-received
   notification. Later mints to the same recipient send only the token-received notification.
 </Note>
+
+## On ERIR tokens
+
+The first call answers **202** and requests the ERIR approval. Once approved, repeat the same body with
+`pendingTransactionId`. See [ERIR tokens](/api-reference/guides/erir#the-approval-flow).
+
+Every recipient must already be whitelisted with the same wallet, because an ERIR mint never whitelists in
+the same call. Otherwise it answers **400** `ERIR mint recipients must be whitelisted first: …`.
 
 <NextSignAndSend />

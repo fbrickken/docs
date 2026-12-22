@@ -22,6 +22,7 @@ Prepares unsigned transactions for various blockchain operations. This endpoint 
 | `newTokenization` | Create a new tokenized asset. |
 | `mintToken` | Mint tokens to one or more investors. |
 | `whitelist` | Whitelist or blacklist investor wallets. |
+| `shareholderWhitelist` | Invite investors and whitelist their wallets. Required to onboard investors on ERIR tokens. |
 | `burnToken` | Burn tokens from the signer balance. |
 | `transferFrom` | Transfer tokens from an approved owner address. |
 | `transferTo` | Transfer tokens from the signer address. |
@@ -31,6 +32,9 @@ Prepares unsigned transactions for various blockchain operations. This endpoint 
 | `newInvest` | Prepare an STO investment. |
 | `claimTokens` | Claim tokens from a successful STO. |
 | `closeOffer` | Close an active STO. |
+
+On [ERIR tokens](/api-reference/guides/erir), most of these methods answer **202** first and need an approval before
+they return a transaction. That guide also covers `partialWithdraw` and `claimDividends`.
 
 ## Response Format
 

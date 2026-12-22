@@ -72,6 +72,7 @@
             "pages": [
               "api-reference/guides/tokenize-and-run-an-sto",
               "api-reference/guides/protocol-v2",
+              "api-reference/guides/erir",
               "api-reference/guides/browser-wallets",
               "api-reference/guides/troubleshooting"
             ]
@@ -83,6 +84,7 @@
               "api-reference/endpoint/prepare-newTokenization",
               "api-reference/endpoint/prepare-mintToken",
               "api-reference/endpoint/prepare-whitelist",
+              "api-reference/endpoint/prepare-shareholderWhitelist",
               "api-reference/endpoint/prepare-burnToken",
               "api-reference/endpoint/prepare-transferFrom",
               "api-reference/endpoint/prepare-transferTo",
@@ -115,7 +117,8 @@
               "api-reference/endpoint/get-balance-whitelist",
               "api-reference/endpoint/get-allowance",
               "api-reference/endpoint/get-dividend-distribution",
-              "api-reference/endpoint/get-transaction-status"
+              "api-reference/endpoint/get-transaction-status",
+              "api-reference/endpoint/get-erir-approval-status"
             ]
           },
           {

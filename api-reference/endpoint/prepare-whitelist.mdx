@@ -52,9 +52,9 @@ The investor record is created during the **prepare** call, not when the transac
 consequences matter:
 
 <Warning>
-  The investor's email must not already belong to a tokenizer account. When the email is already
-  registered, the call still succeeds and whitelists the address on-chain, but no investor record is
-  added — so `GET /get-balance-whitelist` and `newInvest` both go on reporting `Investor not found`.
+  The investor's email must not already belong to a tokenizer account or any other non-investor
+  account. The call answers **400** `investorEmail … already belongs to a non-investor account and
+  cannot be whitelisted`.
 
   Give every test investor its own email, separate from the account you issue with. In a real flow
   the issuer and the investor are different parties anyway.
@@ -84,5 +84,17 @@ curl --request GET \
   touches. Whitelisting a wallet does not approve KYC, and an approved KYC does not whitelist a
   wallet.
 </Note>
+
+## On ERIR tokens
+
+This method does not request the ERIR approval. With `whitelistStatus: true`, each investor needs a whitelist
+request that the ERIR has already approved. Use
+[`shareholderWhitelist`](/api-reference/endpoint/prepare-shareholderWhitelist) to request it.
+
+| Status | Message | Meaning |
+| --- | --- | --- |
+| 400 | `No whitelist request found for <email>.` | Request the approval first |
+| 400 | `Wallet of <email> does not match its whitelist request.` | Use the wallet from the request |
+| 409 | `ERIR whitelist approval is not approved for <email>.` | The ERIR has not approved it |
 
 <NextSignAndSend />

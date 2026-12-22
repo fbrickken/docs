@@ -1,0 +1,81 @@
+---
+title: 'shareholderWhitelist'
+description: 'Invite investors and whitelist their wallets. The onboarding method for ERIR tokens.'
+openapi: '/api-reference/prepare/shareholderWhitelist.json POST /prepare-transactions'
+---
+
+import NextSignAndSend from '/snippets/next-sign-and-send.mdx';
+import SandboxNeedKyc from '/snippets/sandbox-needkyc.mdx';
+
+Invites new investors to a token and prepares one transaction that whitelists their wallets. Use
+`POST /prepare-transactions` with `method=shareholderWhitelist`.
+
+On an [ERIR token](/api-reference/guides/erir) this is the method that requests the whitelist approval.
+[`whitelist`](/api-reference/endpoint/prepare-whitelist) only works there after an approval exists.
+
+<Warning>
+  This method emails an invitation to each new investor during the prepare call. Do not use real
+  addresses in tests.
+</Warning>
+
+## Fields
+
+`chainId`, `tokenSymbol`, `signerAddress`, and `users` are required. `signerAddress` must be the token's
+owner wallet, and `chainId` must be the token's chain. Send up to 50 users, each email once.
+
+| Field in `users` | Required | Notes |
+| --- | --- | --- |
+| `investorEmail` | Yes | Must differ from the tokenizer's email |
+| `investorAddress` | Yes | The wallet to whitelist |
+| `name`, `surname` | No | Used for the new investor's profile |
+| `needKyc` | No | `false` is accepted in Sandbox only |
+
+<SandboxNeedKyc />
+
+```json
+{
+  "method": "shareholderWhitelist",
+  "chainId": "aa36a7",
+  "signerAddress": "0x<tokenizer wallet>",
+  "tokenSymbol": "EXMPL",
+  "users": [
+    {
+      "investorEmail": "investor@example.com",
+      "investorAddress": "0x<investor wallet>",
+      "name": "Jane",
+      "surname": "Doe"
+    }
+  ]
+}
+```
+
+## Results per investor
+
+The response adds a `results` array with one entry per user.
+
+| `status` | Meaning |
+| --- | --- |
+| `ERIR_APPROVAL_PENDING` | Waiting for the ERIR decision |
+| `WHITELIST_PREPARED` | Included in the returned transaction |
+| `INVITED` | Invited, with nothing to whitelist in this transaction |
+| `SKIPPED` | Not processed. `USER_ALREADY_EXISTS` means the email already has a Brickken account |
+| `FAILED` | Not processed. Read the reason in the entry |
+
+Always read `results`. When there is nobody to whitelist, the call answers **200** with `txId` and
+`transactions` set to `null`.
+
+## On ERIR tokens
+
+1. The first call answers **202** with `nextAction: "wait-for-erir-approval"`.
+2. Poll [`get-erir-approval-status`](/api-reference/endpoint/get-erir-approval-status) with
+   `erir.pendingTransactionId`.
+3. Once approved, repeat the same body with `pendingTransactionId`, then sign and send.
+
+The approval covers the exact list of recipients. Changing it answers **400**
+`Shareholder recipients do not match the ERIR approval`. If any recipient is `FAILED`, no approval is
+requested: fix that entry and send the whole list again.
+
+`erir.status` can also be `requesting` or `failed` in this method. In both cases, repeat the same body to
+try again.
+
+<NextSignAndSend />

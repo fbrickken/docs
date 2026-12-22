@@ -1,0 +1,210 @@
+---
+title: 'ERIR tokens'
+description: 'Operate tokens registered with an ERIR through the API: request the approval, wait for it, then prepare and sign as usual.'
+icon: 'stamp'
+---
+
+An ERIR (*Entidad Responsable de la Inscripción y Registro*) keeps the official register of a tokenized
+security. On an ERIR token, the operations listed below need the ERIR's approval before Brickken prepares
+the transaction. The approval is an extra step in front of the usual prepare, sign, and send flow.
+
+A token is an ERIR token when it was created with `tokenType` `EQUITY_ERIR` or `STO_ERIR`. Other tokens
+are not affected by anything on this page.
+
+## Before you start
+
+- **An API key.** ERIR operations answer **401** `ERIR operations require an API key.` without one.
+- **An ERIR configuration on your account.** Brickken sets it up with you. Until then, requests answer
+  **400**, for example `ERIR data not configured for this tokenization`.
+- **An ERIR credit** for each new ERIR token. Without one, `newTokenization` answers **400**
+  `Not enough ERIR credits for new token`.
+
+Contact [tech@brickken.com](mailto:tech@brickken.com) for the configuration and the credits.
+
+## The approval flow
+
+<Steps>
+  <Step title="Request the approval">
+    Call [`POST /prepare-transactions`](/api-reference/endpoint/create) with the normal body for the
+    method. On an ERIR token the first call sends the request to the ERIR and answers **202**. There is
+    nothing to sign yet.
+
+    ```json
+    {
+      "txId": null,
+      "transactions": null,
+      "nextAction": "wait-for-erir-approval",
+      "erir": {
+        "pendingTransactionId": "3f0c2a9e-6a51-4c1c-9a55-0d6c0a7f2b41",
+        "requestType": "closeOffering",
+        "status": "pending"
+      }
+    }
+    ```
+
+    Save `erir.pendingTransactionId`.
+  </Step>
+  <Step title="Wait for the decision">
+    Poll [`GET /get-erir-approval-status`](/api-reference/endpoint/get-erir-approval-status) until
+    `status` is `approved` or `rejected`. The ERIR decides when to answer, so do not block a user
+    session on it.
+  </Step>
+  <Step title="Prepare again with the approval">
+    Repeat the same body and add `pendingTransactionId`. The response is the normal prepared
+    transaction, with `transactions` and `txId`.
+
+    ```bash
+    curl --request POST 'https://api.sandbox.brickken.com/prepare-transactions' \
+      --header 'Content-Type: application/json' \
+      --header 'x-api-key: YOUR_API_KEY' \
+      --data '{
+        "method": "closeOffer",
+        "chainId": "aa36a7",
+        "signerAddress": "0x<tokenizer wallet>",
+        "tokenizerEmail": "issuer@example.com",
+        "tokenSymbol": "EXMPL",
+        "pendingTransactionId": "3f0c2a9e-6a51-4c1c-9a55-0d6c0a7f2b41"
+      }'
+    ```
+  </Step>
+  <Step title="Sign and send">
+    Sign and submit through [`/send-transactions`](/api-reference/endpoint/send), like any other
+    transaction.
+  </Step>
+</Steps>
+
+<Warning>
+  `newTokenization` is the exception. Do not send `pendingTransactionId`: repeat the original body once
+  the request is approved. See [Create the token](#create-the-token).
+</Warning>
+
+## Operations that need approval
+
+| Method | `requestType` | Who signs | What the approval covers |
+| --- | --- | --- | --- |
+| [`newTokenization`](/api-reference/endpoint/prepare-newTokenization) | `newTokenization` | Issuer | Symbol, name, type, issuer wallet, supply, and chain |
+| [`shareholderWhitelist`](/api-reference/endpoint/prepare-shareholderWhitelist) | `whitelist` | Issuer | The whole list of recipients |
+| [`mintToken`](/api-reference/endpoint/prepare-mintToken) | `mintToken` | Issuer | The recipients and amounts |
+| [`newSto`](/api-reference/endpoint/prepare-newSto) | `newStoOffering` | Issuer | Every offering term |
+| [`newInvest`](/api-reference/endpoint/prepare-newInvest) | `invest` | Investor | Investor, amount, and payment token |
+| [`closeOffer`](/api-reference/endpoint/prepare-closeOffer) | `closeOffering` | Issuer | The active offering |
+| [`claimTokens`](/api-reference/endpoint/prepare-claimTokens) | `getTokens` | Investor | Investor and offering |
+| [`dividendDistribution`](/api-reference/endpoint/prepare-dividendDistribution) | `sendDividends` | Issuer | Amount and payment token |
+| [`partialWithdraw`](#withdraw-part-of-a-raise) | `partialWithdraw` | Issuer | Amount |
+| [`claimDividends`](#claim-dividends) | `claimDividends` | Investor | Investor and amount |
+
+`transferTo`, `transferFrom`, `approve`, and `burnToken` do not request an ERIR approval.
+[`whitelist`](/api-reference/endpoint/prepare-whitelist) does not request one either, but it requires one
+that already exists. Use `shareholderWhitelist` to onboard investors on an ERIR token.
+
+## Rules for every approval
+
+- **Do not change the operation.** The second call must match what was approved. A different amount,
+  recipient, or offering term is rejected.
+- **Always send the id once approved.** A call without `pendingTransactionId` can return another **202**, and
+  for `newInvest` and `partialWithdraw` it can open a second request.
+- **Use the same API key.** Only the key that requested an approval can read it or use it.
+- **One approval, one transaction.** Once its transaction is broadcast, the approval is used, even if
+  the transaction reverts on chain. If the broadcast is refused and the transaction never reaches the
+  chain, the approval is free again.
+- **Fees and other requirements still apply.** Balances, allowances, whitelists, and offering dates are
+  checked when you prepare. An approval does not replace them.
+
+## Create the token
+
+Send `newTokenization` with `tokenType` `EQUITY_ERIR` or `STO_ERIR`. The token is created for the account
+that owns the API key, whatever `tokenizerEmail` you send.
+
+After approval, repeat the same body without `pendingTransactionId`. Brickken finds the approval by the
+token symbol. If you change an approved field, the call answers **409**
+`Tokenization fields differ from the ERIR approval: …` and names the fields.
+
+If the ERIR rejects the request, repeating `newTokenization` opens a new one.
+
+## Onboard investors
+
+Use [`shareholderWhitelist`](/api-reference/endpoint/prepare-shareholderWhitelist). One approval covers all
+the recipients in the request.
+
+Whitelist first, and mint after that transaction confirms. `mintToken` on an ERIR token never whitelists
+in the same call: it answers **400** `ERIR mint recipients must be whitelisted first: …`.
+
+## Run an offering
+
+1. **`newSto`.** Leave enough time between the request and `startDate`. The start date must still meet the
+   [V2 offering rules](/api-reference/endpoint/prepare-newSto#protocol-v2-offering-rules) after the approval
+   arrives, and you cannot move it without a new approval. If the response asks for a setup step, repeat
+   the call with the same `pendingTransactionId` until the issuance is prepared.
+2. **`newInvest`.** Send your own `investmentId` (a UUID). Repeating the request with the same
+   `investmentId` returns the same approval. Without it, every call that has no `pendingTransactionId`
+   opens a new approval. After a rejection, use a new `investmentId`.
+3. **`closeOffer`.** Request the approval, then prepare with `pendingTransactionId`. On V2 the
+   [closing fee](/api-reference/endpoint/prepare-closeOffer#closing-fee-on-v2) can add a payment-token
+   approval in between. Use the same `pendingTransactionId` in every call.
+4. **`claimTokens`.** By default it targets the last successful offering. Send `stoId` to choose another
+   one, for example to claim a refund from an offering that rolled back.
+
+### Withdraw part of a raise
+
+`partialWithdraw` withdraws funds from a V2 offering while it is ongoing. Funds go to the company wallet.
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `method`, `chainId`, `signerAddress`, `tokenizerEmail`, `tokenSymbol` | Yes | `method` is `partialWithdraw` |
+| `amount` | Yes | Amount in the payment token |
+| `netAmount` | No | Amount after fees, passed to the ERIR with the request |
+| `stoId` | No | Must match the approved offering when you send it |
+
+## Pay and claim dividends
+
+`dividendDistribution` binds the approval to `amount` and the payment token.
+
+### Claim dividends
+
+`claimDividends` lets an investor claim from a V2 token.
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `method`, `chainId`, `tokenSymbol` | Yes | `method` is `claimDividends` |
+| `investorEmail`, `investorAddress` | Yes | The investor signs the transaction |
+| `amount` | On ERIR tokens | Must equal the investor's claimable amount when you prepare |
+
+If the claimable amount changes after the approval, the call answers **409**
+`Claimable dividends amount does not match the ERIR approval.`
+
+## When the ERIR rejects a request
+
+`get-erir-approval-status` returns `rejected`, with `rejectionReason` when the ERIR gives one. What to do
+next depends on the method:
+
+| Method | After a rejection |
+| --- | --- |
+| `newTokenization`, `newSto`, `shareholderWhitelist`, `mintToken`, `dividendDistribution`, `partialWithdraw`, `claimDividends` | Repeat the call without `pendingTransactionId` to open a new request |
+| `newInvest` | Repeat with a new `investmentId` |
+| `closeOffer`, `claimTokens` | Repeating returns the same rejected request. Contact [tech@brickken.com](mailto:tech@brickken.com) |
+
+## Errors
+
+| Status | Message | What to do |
+| --- | --- | --- |
+| 401 | `ERIR operations require an API key.` | Send `x-api-key` |
+| 400 | `ERIR data not configured for this …` | Ask Brickken to set up your ERIR configuration |
+| 400 | `Not enough ERIR credits for new token` | Ask Brickken for ERIR credits |
+| 404 | `ERIR approval not found.` | Check `pendingTransactionId` |
+| 403 | `ERIR approval belongs to another API key.` | Use the API key that made the request |
+| 409 | `ERIR approval is pending.` | Keep polling the approval status |
+| 409 | `ERIR approval is rejected.` | See [When the ERIR rejects a request](#when-the-erir-rejects-a-request) |
+| 400 | `ERIR approval does not belong to this operation.` | The id belongs to another method |
+| 409 | `ERIR approval belongs to another token.` | The id belongs to another token |
+| 409 | `This ERIR approval was already used by another transaction` | Track the first transaction. For a new operation, request a new approval |
+| 409 | `Another ERIR approval for this operation is already active.` | Another API key requested it. Continue with that key |
+| 409 | `This transaction was already broadcast and is waiting for its receipt` | Do not send again. Poll [`get-transaction-status`](/api-reference/endpoint/get-transaction-status) |
+
+<CardGroup cols={2}>
+  <Card title="Get ERIR approval status" icon="hourglass-half" href="/api-reference/endpoint/get-erir-approval-status">
+    Poll a request until the ERIR decides.
+  </Card>
+  <Card title="shareholderWhitelist" icon="user-check" href="/api-reference/endpoint/prepare-shareholderWhitelist">
+    Invite and whitelist investors with one approval.
+  </Card>
+</CardGroup>

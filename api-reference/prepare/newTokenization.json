@@ -154,10 +154,11 @@
                       "STABLECOIN",
                       "FUND",
                       "RWA_TOKEN",
-                      "PROFIT_SHARING"
+                      "PROFIT_SHARING",
+                      "REVENUE_SHARE"
                     ],
                     "example": "EQUITY",
-                    "description": "Business token type for V2. Defaults to EQUITY. FUND deploys STO7943 (4). DEBT and BILL_FACTORING deploy DTO7943 (5). V2 rejects REVENUE_SHARE."
+                    "description": "Business token type for V2. Defaults to EQUITY. FUND deploys STO7943 (4). DEBT and BILL_FACTORING deploy DTO7943 (5). ICO deploys BASIC_ERC20 (3). EQUITY_ERIR and STO_ERIR need an ERIR approval first."
                   },
                   "supplyCap": {
                     "type": "string",
@@ -353,8 +354,72 @@
               }
             }
           },
+          "202": {
+            "description": "ERIR tokens only. The approval was requested and there is nothing to sign yet. Poll `GET /get-erir-approval-status`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "txId": {
+                      "type": "null"
+                    },
+                    "transactions": {
+                      "type": "null"
+                    },
+                    "nextAction": {
+                      "type": "string",
+                      "enum": [
+                        "wait-for-erir-approval"
+                      ]
+                    },
+                    "erir": {
+                      "type": "object",
+                      "properties": {
+                        "pendingTransactionId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "requestType": {
+                          "type": "string",
+                          "enum": [
+                            "newTokenization"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "approved",
+                            "rejected",
+                            "completed"
+                          ]
+                        },
+                        "rejectionReason": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "txId": null,
+                  "transactions": null,
+                  "nextAction": "wait-for-erir-approval",
+                  "erir": {
+                    "pendingTransactionId": "3f0c2a9e-6a51-4c1c-9a55-0d6c0a7f2b41",
+                    "requestType": "newTokenization",
+                    "status": "pending"
+                  }
+                }
+              }
+            }
+          },
           "400": {
             "description": "Invalid tokenization request, including an unsupported V2 token type or missing V2 debt interest rate."
+          },
+          "409": {
+            "description": "ERIR tokens only. The approval is not approved yet, was already used, or does not match this request."
           }
         }
       }
