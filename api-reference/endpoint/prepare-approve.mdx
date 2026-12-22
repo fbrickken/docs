@@ -35,9 +35,10 @@ investor who has invested in one offering still has to approve the next offering
 | Purpose | `tokenSymbol` | `spenderAddress` |
 | --- | --- | --- |
 | Investing in an offering | the offering's payment token | `escrowAddress` |
-| Distributing dividends | the asset's payment token | `tokenAddress` (the STO token contract) |
+| Distributing dividends, V2 | the asset's payment token | `paymentHandlerAddress` from [`get-network-info`](/api-reference/endpoint/get-network-info) |
+| Distributing dividends, V1 | the asset's payment token | `tokenAddress` (the STO token contract) |
 
-Both addresses come from the same call:
+`escrowAddress` and `tokenAddress` come from this call:
 
 ```bash
 curl --request GET \
@@ -46,6 +47,8 @@ curl --request GET \
 ```
 
 ## Approving payment tokens for dividend distributions
+
+The steps below are for V1 tokens. On V2, use `paymentHandlerAddress` as `spenderAddress` instead.
 
 Before calling `dividendDistribution`, approve the tokenized asset's configured payment token and set `spenderAddress` to the **STO token contract address**.
 

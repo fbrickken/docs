@@ -47,4 +47,11 @@ holders.
 
 See [`approve`](/api-reference/endpoint/prepare-approve) for the complete allowance workflow and field mapping.
 
+## On ERIR tokens
+
+The first call answers **202** and requests the ERIR approval. Once approved, repeat the same body with
+`pendingTransactionId`. See [ERIR tokens](/api-reference/guides/erir#the-approval-flow).
+
+The approval covers `amount` and the payment token. Only one distribution approval can be active at a time.
+
 <NextSignAndSend />

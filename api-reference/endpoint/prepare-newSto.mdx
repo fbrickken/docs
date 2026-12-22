@@ -39,8 +39,8 @@ reaches it can deliver tokens, and one that does not enters rollback and refunds
 - `startDate` must be at least five minutes in the future. A retry using the start date already
   accepted on the offering draft only needs that date to remain in the future. `endDate` must
   be after `startDate` and at most one year later.
-- `maxRaiseUSD` must be greater than `minRaiseUSD`, which must be positive. `maxInvestment` must
-  be greater than `minInvestment`, and `minInvestment` must be positive and no greater than
+- `maxRaiseUSD` must be greater than or equal to `minRaiseUSD`, which must be positive.
+  `maxInvestment` must be greater than or equal to `minInvestment`, and `minInvestment` must be positive and no greater than
   `maxRaiseUSD`.
 - For `DEBT` and `BILL_FACTORING`, set `tokenAmount` to the asset's full configured
   `maxTokenSupply`. Use the payment token from the first confirmed offering on that asset for
@@ -74,6 +74,15 @@ the offering as `SCHEDULED` until it starts. V1 can return `Tokenizer already ha
   mistake in `newSto` therefore blocks that token until the window elapses. Use a short `endDate`
   on test offerings so you can close and recreate quickly.
 </Warning>
+
+## On ERIR tokens
+
+The first call answers **202** and requests the ERIR approval. Once approved, repeat the same body with
+`pendingTransactionId`. See [ERIR tokens](/api-reference/guides/erir#the-approval-flow).
+
+The approval covers every offering term, dates included. Changing one answers **409**
+`New STO fields differ from the ERIR approval: …`. Set `startDate` far enough ahead for the ERIR to decide
+and for you to sign.
 
 <NextSignAndSend />
 

@@ -103,6 +103,7 @@ swallowed by a proxy wrapper. Retry once, and if it persists send the exact requ
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | `newInvest` reverts with panic `0x11` | Zero allowance to this offering's escrow, or not enough payment token in the wallet | Approvals are **spender-specific** — approving one offering's escrow does not approve another's. Approve this escrow, and confirm the wallet balance covers the amount. |
+| V2 `closeOffer` returns `Insufficient payment token allowance to pay the closing fee` | The on-chain raise does not cover the closing fee | Send `prepareApproval: true`. See [`closeOffer`](/api-reference/endpoint/prepare-closeOffer#closing-fee-on-v2). |
 | `dividendDistribution` rejects the allowance | The payment-token allowance is below the request or was granted to a different spender | Approve the payment token to the PaymentHandler on V2 or the asset contract on V1. See [`dividendDistribution`](/api-reference/endpoint/prepare-dividendDistribution). |
 | `approve` returns `Missing spender address parameter` | The field was sent as `spender` | The field is `spenderAddress`. |
 | `approve` rejects `spenderAddress` as invalid | A malformed address | Usually a leading or trailing space from a copied value or an environment variable, or a bad EIP-55 checksum. Trim it, or send it all lowercase. |
@@ -118,6 +119,16 @@ swallowed by a proxy wrapper. Retry once, and if it persists send the exact requ
 | `investorEmail cannot be the tokenizer email (index N)` | Same cause, reported at mint time | Use a distinct `investorEmail` for entry `N` of `userToMint`. |
 | `No company found with this token symbol` right after a confirmed tokenization | The next call was made before backend finalisation completed | Poll `GET /get-transaction-status` until `success`, then confirm the symbol with `GET /get-token-info` before preparing the next operation. |
 | `Mint credit limit exceeded` / `Invitation credit limit exceeded` | Two separate license counters: mint recipients, and invitations for never-seen emails | These are account limits with no public reset endpoint. Contact [support@brickken.com](mailto:support@brickken.com). |
+
+### ERIR tokens
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| A prepare call answers **202** with `transactions: null` and `nextAction: "wait-for-erir-approval"` | The token needs an ERIR approval first | Poll [`get-erir-approval-status`](/api-reference/endpoint/get-erir-approval-status), then repeat the call with `pendingTransactionId`. |
+| The approval is `approved` but prepare still answers **202** | `pendingTransactionId` is missing from the second call | Add it to the same body. |
+| `This ERIR approval was already used by another transaction` | A transaction was already broadcast with it | Track that transaction, or request a new approval. |
+
+See [ERIR tokens](/api-reference/guides/erir#errors) for every error.
 
 ### Wallets and environments
 

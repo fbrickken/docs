@@ -29,6 +29,10 @@ Every step below is the same three moves: **prepare** an unsigned transaction, *
 The wallet that performs the first `newTokenization` becomes the **tokenizer** for that token. Only the tokenizer can mint it, whitelist its investors, or distribute its dividends. Transfers and burns can come from any wallet. Your API key is also scoped to the symbols it tokenized — anything else returns `Unauthorized token symbol`.
 </Note>
 
+<Note>
+Is your token registered with an ERIR (`EQUITY_ERIR` or `STO_ERIR`)? Most steps below need an approval first. Read [ERIR tokens](/api-reference/guides/erir) before you start.
+</Note>
+
 ## The sign-and-send loop
 
 You will repeat this after every prepare, so it is worth writing once. Prepare returns `{ txId, transactions }`:
@@ -185,8 +189,8 @@ curl --request POST 'https://api.sandbox.brickken.com/prepare-transactions' \
   }'
 ```
 
-Every one of those fields is required. `acceptedCoin` is a payment token symbol — `USDT`, `USDC`, or
-`BKN` — and `minRaiseUSD` is the offering's soft cap.
+Every one of those fields is required. `acceptedCoin` is a payment token symbol, such as `USDT`, `USDC`,
+`EURC`, or `BKN`, and `minRaiseUSD` is the offering's soft cap.
 
 There is no `tokenPrice` field: the price is derived as `maxRaiseUSD / tokenAmount`. `tokenAmount`,
 not `totalTokensOffered`, is the supply on offer, and the payment token field is `acceptedCoin`, not

@@ -93,8 +93,23 @@
                   },
                   "paymentTokenSymbol": {
                     "type": "string",
-                    "description": "Optional. Symbol of the payment token used for the investment. If omitted, the chain default payment token is used.",
+                    "description": "Optional. Payment token symbol. Defaults to the offering's `acceptedCoin`. Any other token returns 400.",
                     "example": "USDT"
+                  },
+                  "pendingTransactionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "ERIR tokens only. Approval id returned as `erir.pendingTransactionId` by the first call. Send it once the approval is `approved`."
+                  },
+                  "stoId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Optional. Offering to invest in. Defaults to the token's ongoing offering."
+                  },
+                  "investmentId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "ERIR tokens only. Your own UUID for this investment. Repeating a request with the same value returns the same approval instead of opening another."
                   }
                 },
                 "example": {
@@ -218,6 +233,70 @@
                 }
               }
             }
+          },
+          "202": {
+            "description": "ERIR tokens only. The approval was requested and there is nothing to sign yet. Poll `GET /get-erir-approval-status`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "txId": {
+                      "type": "null"
+                    },
+                    "transactions": {
+                      "type": "null"
+                    },
+                    "nextAction": {
+                      "type": "string",
+                      "enum": [
+                        "wait-for-erir-approval"
+                      ]
+                    },
+                    "erir": {
+                      "type": "object",
+                      "properties": {
+                        "pendingTransactionId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "requestType": {
+                          "type": "string",
+                          "enum": [
+                            "invest"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "approved",
+                            "rejected",
+                            "completed"
+                          ]
+                        },
+                        "rejectionReason": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "txId": null,
+                  "transactions": null,
+                  "nextAction": "wait-for-erir-approval",
+                  "erir": {
+                    "pendingTransactionId": "3f0c2a9e-6a51-4c1c-9a55-0d6c0a7f2b41",
+                    "requestType": "invest",
+                    "status": "pending"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ERIR tokens only. The approval is not approved yet, was already used, or does not match this request."
           }
         }
       }

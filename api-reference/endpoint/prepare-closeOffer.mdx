@@ -37,10 +37,33 @@ What finalization does depends on whether the raise reached `minRaiseUSD`, the o
   successful claim, size the soft cap so the offering can actually reach it.
 </Note>
 
+## Closing fee on V2
+
+Finalizing a V2 offering can charge a closing fee in the payment token. When the funds raised on chain do not
+cover it, for example because part of the raise was paid off chain, the signer pays the difference and must
+approve it first. Without that allowance the call answers **400**
+`Insufficient payment token allowance to pay the closing fee of X. Prepare and confirm the approval of <spender> before closing the offering.`
+
+Send `prepareApproval: true` to have the API prepare that approval:
+
+1. Call `closeOffer` with `prepareApproval: true`.
+2. If `info.operation` is `approvePaymentToken`, sign and send the returned transaction and wait for it to
+   confirm. Then repeat the call. When `info.resetRequired` is `true`, the transaction first resets the
+   allowance to zero, so there is one more round.
+3. When `info.operation` is `finalizeIssuance`, sign and send the closing transaction.
+
+The signer also needs the balance. Otherwise the call answers **400**
+`Insufficient payment token balance to pay the closing fee of X`.
+
 ## Notes
 
 - Only the issuer of the offering can close it.
 - Existing investments remain valid throughout; nothing is lost by waiting for the window to end.
 - Finalization is irreversible once the transaction is confirmed.
+
+## On ERIR tokens
+
+The first call answers **202** and requests the ERIR approval. Once approved, repeat the same body with
+`pendingTransactionId`. See [ERIR tokens](/api-reference/guides/erir#the-approval-flow).
 
 <NextSignAndSend />

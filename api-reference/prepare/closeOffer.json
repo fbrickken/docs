@@ -78,6 +78,21 @@
                     "type": "string",
                     "description": "Required. Symbol of the token whose ongoing offering is closed.",
                     "example": "EXMPL"
+                  },
+                  "pendingTransactionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "ERIR tokens only. Approval id returned as `erir.pendingTransactionId` by the first call. Send it once the approval is `approved`."
+                  },
+                  "prepareApproval": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Optional, V2. When the closing fee needs a payment-token allowance, `true` returns the ERC-20 `approve` transaction to sign first instead of an error."
+                  },
+                  "stoId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "ERIR tokens only. Optional. Must match the approved offering."
                   }
                 },
                 "example": {
@@ -199,6 +214,73 @@
                 }
               }
             }
+          },
+          "202": {
+            "description": "ERIR tokens only. The approval was requested and there is nothing to sign yet. Poll `GET /get-erir-approval-status`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "txId": {
+                      "type": "null"
+                    },
+                    "transactions": {
+                      "type": "null"
+                    },
+                    "nextAction": {
+                      "type": "string",
+                      "enum": [
+                        "wait-for-erir-approval"
+                      ]
+                    },
+                    "erir": {
+                      "type": "object",
+                      "properties": {
+                        "pendingTransactionId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "requestType": {
+                          "type": "string",
+                          "enum": [
+                            "closeOffering"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "approved",
+                            "rejected",
+                            "completed"
+                          ]
+                        },
+                        "rejectionReason": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "txId": null,
+                  "transactions": null,
+                  "nextAction": "wait-for-erir-approval",
+                  "erir": {
+                    "pendingTransactionId": "3f0c2a9e-6a51-4c1c-9a55-0d6c0a7f2b41",
+                    "requestType": "closeOffering",
+                    "status": "pending"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No closable offering, or insufficient payment-token balance or allowance for the V2 closing fee."
+          },
+          "409": {
+            "description": "The offering is already closed. On ERIR tokens, also returned when the approval is not approved yet, was already used, or does not match this request."
           }
         }
       }

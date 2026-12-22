@@ -19,10 +19,16 @@ Prepares unsigned transactions for creating a new tokenized asset. Use `POST /pr
 
 - Use `name` for the asset name. Older clients can send `tokenName` as an alias.
 - Use `tokenType: "FUND"` to create a V2 fund. The asset type remains `FUND` and its contract is
-  `STO7943` (4). A V2 factory rejects `REVENUE_SHARE` with **400**.
+  `STO7943` (4).
 - For V2 `DEBT` and `BILL_FACTORING`, send a positive `supplyCap` and an explicit
   `debtInterestRate` (0 to 100 percent, up to two decimal places).
 - After sending, wait until the tokenization succeeds before using its symbol in `newSto`, `mintToken`, or `whitelist`.
 - Use [`GET /get-token-info`](/api-reference/endpoint/get-token-info) to inspect the exact symbols available to the API key.
+
+## On ERIR tokens
+
+`EQUITY_ERIR` and `STO_ERIR` need an ERIR approval before the token is prepared. The first call answers
+**202**. Once approved, repeat the same body, without `pendingTransactionId`. See
+[ERIR tokens](/api-reference/guides/erir#create-the-token).
 
 <NextSignAndSend />

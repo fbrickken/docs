@@ -84,6 +84,16 @@
                     "type": "string",
                     "description": "Optional and ignored for this method. The prepared transaction is always signed and sent by `investorAddress`.",
                     "example": "0x742d35Cc6634C0532925a3b844Bc454e4438f44e"
+                  },
+                  "pendingTransactionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "ERIR tokens only. Approval id returned as `erir.pendingTransactionId` by the first call. Send it once the approval is `approved`."
+                  },
+                  "stoId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Optional on ERIR tokens. Offering to claim from. Defaults to the last successful one."
                   }
                 },
                 "example": {
@@ -205,6 +215,70 @@
                 }
               }
             }
+          },
+          "202": {
+            "description": "ERIR tokens only. The approval was requested and there is nothing to sign yet. Poll `GET /get-erir-approval-status`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "txId": {
+                      "type": "null"
+                    },
+                    "transactions": {
+                      "type": "null"
+                    },
+                    "nextAction": {
+                      "type": "string",
+                      "enum": [
+                        "wait-for-erir-approval"
+                      ]
+                    },
+                    "erir": {
+                      "type": "object",
+                      "properties": {
+                        "pendingTransactionId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "requestType": {
+                          "type": "string",
+                          "enum": [
+                            "getTokens"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "approved",
+                            "rejected",
+                            "completed"
+                          ]
+                        },
+                        "rejectionReason": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "txId": null,
+                  "transactions": null,
+                  "nextAction": "wait-for-erir-approval",
+                  "erir": {
+                    "pendingTransactionId": "3f0c2a9e-6a51-4c1c-9a55-0d6c0a7f2b41",
+                    "requestType": "getTokens",
+                    "status": "pending"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ERIR tokens only. The approval is not approved yet, was already used, or does not match this request."
           }
         }
       }

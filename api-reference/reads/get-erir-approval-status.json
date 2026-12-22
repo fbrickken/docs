@@ -1,0 +1,133 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Brickken API V2 - get ERIR approval status",
+    "version": "2.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://api.sandbox.brickken.com",
+      "description": "Sandbox Environment"
+    },
+    {
+      "url": "https://api.brickken.com",
+      "description": "Production Environment"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "apiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key"
+      }
+    }
+  },
+  "paths": {
+    "/get-erir-approval-status": {
+      "get": {
+        "operationId": "get_erir_approval_status",
+        "summary": "Get ERIR approval status",
+        "description": "Returns the current ERIR decision for an approval requested by the same API key.",
+        "security": [
+          {
+            "apiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pendingTransactionId",
+            "in": "query",
+            "required": true,
+            "description": "Approval id returned as `erir.pendingTransactionId` by `POST /prepare-transactions`.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "3f0c2a9e-6a51-4c1c-9a55-0d6c0a7f2b41"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current approval status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "pendingTransactionId",
+                    "requestType",
+                    "status"
+                  ],
+                  "properties": {
+                    "pendingTransactionId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "requestType": {
+                      "type": "string",
+                      "enum": [
+                        "newTokenization",
+                        "newStoOffering",
+                        "whitelist",
+                        "mintToken",
+                        "invest",
+                        "getTokens",
+                        "closeOffering",
+                        "sendDividends",
+                        "claimDividends",
+                        "partialWithdraw"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "approved",
+                        "rejected",
+                        "completed"
+                      ]
+                    },
+                    "rejectionReason": {
+                      "type": "string"
+                    },
+                    "approvedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "rejectedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "completedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                },
+                "example": {
+                  "pendingTransactionId": "3f0c2a9e-6a51-4c1c-9a55-0d6c0a7f2b41",
+                  "requestType": "closeOffering",
+                  "status": "approved",
+                  "approvedAt": "2026-12-21T10:15:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`pendingTransactionId` is missing or empty."
+          },
+          "401": {
+            "description": "Missing or invalid API key."
+          },
+          "403": {
+            "description": "The approval belongs to another API key."
+          },
+          "404": {
+            "description": "Approval not found."
+          }
+        }
+      }
+    }
+  }
+}

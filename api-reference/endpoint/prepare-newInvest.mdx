@@ -51,6 +51,9 @@ before you call it.
 
 The amount must also sit within the offering's `minInvestment` and `maxInvestment`.
 
+`paymentTokenSymbol` defaults to the offering's `acceptedCoin`. Any other token answers **400**
+`Payment token X does not match the offering currency Y`.
+
 <SandboxNeedKyc />
 
 ## How failures surface
@@ -70,6 +73,14 @@ precondition check — they are caught when the API simulates the transaction. S
   plain `400` naming the compliance problem. A revert therefore always means chain state — a
   timestamp, a whitelist entry, an allowance, or a balance — never a compliance verdict.
 </Note>
+
+## On ERIR tokens
+
+The first call answers **202** and requests the ERIR approval. Once approved, repeat the same body with
+`pendingTransactionId`. See [ERIR tokens](/api-reference/guides/erir#the-approval-flow).
+
+Send your own `investmentId` (a UUID) so that a retry returns the same approval instead of opening another.
+Keep `investmentAmount` unchanged in the second call.
 
 <NextSignAndSend />
 

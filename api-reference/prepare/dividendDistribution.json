@@ -83,6 +83,11 @@
                     "description": "Optional. Payment token contract address. When provided, it must match the payment token configured for the token.",
                     "example": "0x5555555555555555555555555555555555555555",
                     "pattern": "^0x[a-fA-F0-9]{40}$"
+                  },
+                  "pendingTransactionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "ERIR tokens only. Approval id returned as `erir.pendingTransactionId` by the first call. Send it once the approval is `approved`."
                   }
                 },
                 "example": {
@@ -204,6 +209,70 @@
                 }
               }
             }
+          },
+          "202": {
+            "description": "ERIR tokens only. The approval was requested and there is nothing to sign yet. Poll `GET /get-erir-approval-status`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "txId": {
+                      "type": "null"
+                    },
+                    "transactions": {
+                      "type": "null"
+                    },
+                    "nextAction": {
+                      "type": "string",
+                      "enum": [
+                        "wait-for-erir-approval"
+                      ]
+                    },
+                    "erir": {
+                      "type": "object",
+                      "properties": {
+                        "pendingTransactionId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "requestType": {
+                          "type": "string",
+                          "enum": [
+                            "sendDividends"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "approved",
+                            "rejected",
+                            "completed"
+                          ]
+                        },
+                        "rejectionReason": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "txId": null,
+                  "transactions": null,
+                  "nextAction": "wait-for-erir-approval",
+                  "erir": {
+                    "pendingTransactionId": "3f0c2a9e-6a51-4c1c-9a55-0d6c0a7f2b41",
+                    "requestType": "sendDividends",
+                    "status": "pending"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ERIR tokens only. The approval is not approved yet, was already used, or does not match this request."
           }
         }
       }

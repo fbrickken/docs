@@ -1,0 +1,50 @@
+---
+title: 'Get ERIR Approval Status'
+openapi: '/api-reference/reads/get-erir-approval-status.json GET /get-erir-approval-status'
+---
+
+Returns the current decision on an ERIR approval requested through
+[`POST /prepare-transactions`](/api-reference/endpoint/create). See
+[ERIR tokens](/api-reference/guides/erir) for the whole flow.
+
+## Query Parameters
+
+- `pendingTransactionId` (required): The `erir.pendingTransactionId` from the **202** prepare response.
+
+Use the API key that requested the approval. Another key gets **403**.
+
+## Example
+
+```bash
+curl --request GET \
+  --url 'https://api.sandbox.brickken.com/get-erir-approval-status?pendingTransactionId=3f0c2a9e-6a51-4c1c-9a55-0d6c0a7f2b41' \
+  --header 'x-api-key: YOUR_API_KEY'
+```
+
+## Response
+
+```json
+{
+  "pendingTransactionId": "3f0c2a9e-6a51-4c1c-9a55-0d6c0a7f2b41",
+  "requestType": "closeOffering",
+  "status": "approved",
+  "approvedAt": "2026-12-21T10:15:00.000Z"
+}
+```
+
+| `status` | Meaning | Next step |
+| --- | --- | --- |
+| `pending` | The ERIR has not decided yet | Keep polling |
+| `approved` | The operation can be prepared | Repeat the prepare call with `pendingTransactionId`. For `newTokenization`, repeat it without the id |
+| `rejected` | The ERIR refused the request, or the request failed | Read `rejectionReason` if present. See [rejections](/api-reference/guides/erir#when-the-erir-rejects-a-request) |
+| `completed` | The approved operation has finished | Nothing |
+
+`approvedAt`, `rejectedAt`, `completedAt`, and `rejectionReason` appear only when they apply.
+
+## Errors
+
+| Status | Message |
+| --- | --- |
+| 400 | `pendingTransactionId must be a non-empty string.` |
+| 403 | `ERIR approval belongs to another API key.` |
+| 404 | `ERIR approval not found.` |
